@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.dependencies import get_current_user, get_optional_current_user
+from app.core.dependencies import get_optional_current_user, require_user
 from app.core.db import get_db
 from app.users.schemas import (
     TokenResponse,
@@ -47,7 +47,7 @@ def login(payload: UserLogin, session: Session = Depends(get_db)) -> TokenRespon
 
 
 @router.get("/me", response_model=UserRead)
-def current_user(user: User = Depends(get_current_user)) -> User:
+def current_user(user: User = Depends(require_user)) -> User:
     return user
 
 
@@ -92,7 +92,7 @@ def profile_stats(
 @profile_router.patch("/me", response_model=UserRead)
 def update_profile(
     payload: UserProfileUpdate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_user),
     session: Session = Depends(get_db),
 ) -> User:
     return update_user_profile(
@@ -110,7 +110,7 @@ def update_profile(
 
 @profile_router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
 def delete_account(
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_user),
     session: Session = Depends(get_db),
 ) -> None:
     delete_user_account(session, user)

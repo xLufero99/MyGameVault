@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
-from app.core.dependencies import get_current_user
+from app.core.dependencies import require_user
 from app.games.models import Game
 from app.reviews.models import Review
 from app.reviews.repository import ReviewRepository
@@ -27,7 +27,7 @@ def list_reviews(game_id: uuid.UUID, session: Session = Depends(get_db)) -> list
 @router.post("", response_model=ReviewRead, status_code=status.HTTP_201_CREATED)
 def add_review(
     payload: ReviewCreate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_user),
     session: Session = Depends(get_db),
 ) -> Review:
     return create_review(session, user.id, payload.game_id, payload.content)
@@ -37,7 +37,7 @@ def add_review(
 def update_review(
     review_id: uuid.UUID,
     payload: ReviewUpdate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_user),
     session: Session = Depends(get_db),
 ) -> Review:
     repository = ReviewRepository(session)
@@ -50,7 +50,7 @@ def update_review(
 @router.delete("/{review_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_review(
     review_id: uuid.UUID,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_user),
     session: Session = Depends(get_db),
 ) -> None:
     repository = ReviewRepository(session)
