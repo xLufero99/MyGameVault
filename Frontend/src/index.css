@@ -15,6 +15,20 @@
   --px-muted: #55556e;
 }
 
+@theme inline {
+  --color-vault-bg: var(--px-bg);
+  --color-vault-card: var(--px-card);
+  --color-vault-card2: var(--px-card2);
+  --color-vault-border: var(--px-border);
+  --color-vault-primary: var(--px-primary);
+  --color-vault-cyan: var(--px-cyan);
+  --color-vault-green: var(--px-green);
+  --color-vault-yellow: var(--px-yellow);
+  --color-vault-red: var(--px-red);
+  --color-vault-text: var(--px-text);
+  --color-vault-muted: var(--px-muted);
+}
+
 html { scroll-behavior: smooth; }
 
 body {
@@ -54,9 +68,17 @@ body {
 .glow-cyan    { text-shadow: 0 0 16px rgba(0,229,255,0.9), 0 0 40px rgba(0,229,255,0.4); }
 .glow-green   { text-shadow: 0 0 12px rgba(105,255,71,0.9), 0 0 30px rgba(105,255,71,0.4); }
 
-.shadow-primary { box-shadow: 0 0 0 1px var(--px-primary), 0 0 18px rgba(224,64,251,0.25); }
-.shadow-cyan    { box-shadow: 0 0 0 1px var(--px-cyan), 0 0 18px rgba(0,229,255,0.25); }
-.shadow-card-hover { box-shadow: 0 0 18px rgba(224,64,251,0.2); }
+@utility shadow-primary {
+  box-shadow: 0 0 0 1px var(--px-primary), 0 0 18px rgba(224,64,251,0.25);
+}
+
+@utility shadow-cyan {
+  box-shadow: 0 0 0 1px var(--px-cyan), 0 0 18px rgba(0,229,255,0.25);
+}
+
+@utility shadow-card-hover {
+  box-shadow: 0 0 18px rgba(224,64,251,0.2);
+}
 
 /* Animations */
 @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }

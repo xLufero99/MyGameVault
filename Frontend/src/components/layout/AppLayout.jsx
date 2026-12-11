@@ -7,7 +7,7 @@ function AppLayout() {
   const handleLogout = () => console.log("Logout");
 
   return (
-    <div className="min-h-screen bg-[#08080f]">
+    <div className="min-h-screen bg-vault-bg">
       <Navbar isLoggedIn={isLoggedIn} onLogout={handleLogout} />
       <main className="pt-14">
         <Outlet />
