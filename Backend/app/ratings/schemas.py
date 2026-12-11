@@ -20,3 +20,14 @@ class RatingRead(RatingBase):
     id: uuid.UUID
     created_at: datetime
     updated_at: datetime
+
+
+class RatingCreate(BaseModel):
+    game_id: uuid.UUID
+    value: int = Field(ge=1, le=10)
+
+
+class RatingSummary(BaseModel):
+    game_id: uuid.UUID
+    average: float = 0.0
+    count: int = 0
