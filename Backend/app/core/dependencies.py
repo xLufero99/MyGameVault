@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.security import decode_access_token
-from app.users.models import User
+from app.users.models import User, UserRole
 from app.users.repository import UserRepository
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
@@ -69,10 +69,24 @@ def get_optional_current_user(
     return user
 
 
-def require_admin(user: User = Depends(get_current_user)) -> User:
-    if user.role.value != "admin":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Se requieren permisos de administrador",
-        )
-    return user
+def require_roles(*allowed_roles: UserRole):
+    """Crea una dependencia que exige uno de los roles indicados.
+
+    El rol se consulta desde la fila actual del usuario, no desde el payload
+    del JWT, para que un cambio de permisos tenga efecto inmediatamente.
+    """
+
+    def dependency(user: User = Depends(get_current_user)) -> User:
+        if user.role not in allowed_roles:
+            roles = ", ".join(role.value for role in allowed_roles)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Se requiere uno de estos roles: {roles}",
+            )
+        return user
+
+    return dependency
+
+
+require_user = require_roles(UserRole.USER, UserRole.ADMIN)
+require_admin = require_roles(UserRole.ADMIN)

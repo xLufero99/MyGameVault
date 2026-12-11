@@ -71,3 +71,11 @@ class UserProfileUpdate(BaseModel):
     avatar_url: str | None = Field(default=None, max_length=500)
     bio: str | None = Field(default=None, max_length=2000)
     profile_visibility: ProfileVisibility | None = None
+
+
+class UserStats(BaseModel):
+    library_count: int = 0
+    completed_count: int = 0
+    favorite_count: int = 0
+    ratings_count: int = 0
+    reviews_count: int = 0

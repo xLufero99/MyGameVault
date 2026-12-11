@@ -11,11 +11,15 @@ from datetime import datetime, timezone
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy import func, select
 
 from app.core.config import settings
 from app.core.security import create_access_token, hash_password, verify_password
 from app.users.models import ProfileVisibility, User
 from app.users.repository import UserRepository
+from app.lists.models import GameListStatus, UserGameList
+from app.ratings.models import Rating
+from app.reviews.models import Review
 
 
 class UserService:
@@ -113,3 +117,35 @@ def update_user_profile(
 
 def delete_user_account(session: Session, user: User) -> None:
     UserService(UserRepository(session)).delete_account(user)
+
+
+def get_user_stats(session: Session, user_id: uuid.UUID) -> dict[str, int]:
+    def count(query) -> int:
+        return int(session.scalar(query) or 0)
+
+    return {
+        "library_count": count(
+            select(func.count()).select_from(UserGameList).where(UserGameList.user_id == user_id)
+        ),
+        "completed_count": count(
+            select(func.count())
+            .select_from(UserGameList)
+            .where(
+                UserGameList.user_id == user_id,
+                UserGameList.status == GameListStatus.COMPLETED,
+            )
+        ),
+        "favorite_count": count(
+            select(func.count())
+            .select_from(UserGameList)
+            .where(UserGameList.user_id == user_id, UserGameList.favorite.is_(True))
+        ),
+        "ratings_count": count(
+            select(func.count()).select_from(Rating).where(Rating.user_id == user_id)
+        ),
+        "reviews_count": count(
+            select(func.count())
+            .select_from(Review)
+            .where(Review.user_id == user_id, Review.deleted_at.is_(None))
+        ),
+    }

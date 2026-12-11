@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.dependencies import get_current_user, get_optional_current_user
+from app.core.dependencies import get_optional_current_user, require_user
 from app.core.db import get_db
 from app.users.schemas import (
     TokenResponse,
@@ -15,8 +15,15 @@ from app.users.schemas import (
     UserProfileUpdate,
     UserRead,
     UserRegister,
+    UserStats,
 )
-from app.users.service import delete_user_account, login_user, register_user, update_user_profile
+from app.users.service import (
+    delete_user_account,
+    get_user_stats,
+    login_user,
+    register_user,
+    update_user_profile,
+)
 from app.users.models import User
 from app.users.repository import UserRepository
 
@@ -40,7 +47,7 @@ def login(payload: UserLogin, session: Session = Depends(get_db)) -> TokenRespon
 
 
 @router.get("/me", response_model=UserRead)
-def current_user(user: User = Depends(get_current_user)) -> User:
+def current_user(user: User = Depends(require_user)) -> User:
     return user
 
 
@@ -67,10 +74,25 @@ def get_profile(
     )
 
 
+@profile_router.get("/{user_id}/stats", response_model=UserStats)
+def profile_stats(
+    user_id: uuid.UUID,
+    viewer: User | None = Depends(get_optional_current_user),
+    session: Session = Depends(get_db),
+) -> UserStats:
+    profile = UserRepository(session).get(user_id)
+    if profile is None or profile.deleted_at is not None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
+    is_owner = viewer is not None and viewer.id == profile.id
+    if profile.profile_visibility.value != "public" and not is_owner:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Perfil privado")
+    return UserStats(**get_user_stats(session, user_id))
+
+
 @profile_router.patch("/me", response_model=UserRead)
 def update_profile(
     payload: UserProfileUpdate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_user),
     session: Session = Depends(get_db),
 ) -> User:
     return update_user_profile(
@@ -88,7 +110,7 @@ def update_profile(
 
 @profile_router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
 def delete_account(
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_user),
     session: Session = Depends(get_db),
 ) -> None:
     delete_user_account(session, user)

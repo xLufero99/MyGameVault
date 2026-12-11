@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
-from app.core.dependencies import get_current_user
+from app.core.dependencies import require_user
 from app.lists.models import UserGameList
 from app.lists.repository import UserGameListRepository
 from app.lists.schemas import UserGameListCreate, UserGameListRead, UserGameListUpdate
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/lists", tags=["library"])
 @router.post("", response_model=UserGameListRead, status_code=status.HTTP_201_CREATED)
 def add_game(
     payload: UserGameListCreate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_user),
     session: Session = Depends(get_db),
 ) -> UserGameList:
     return add_to_library(
@@ -35,7 +35,7 @@ def add_game(
 
 @router.get("", response_model=list[UserGameListRead])
 def list_library(
-    user: User = Depends(get_current_user), session: Session = Depends(get_db)
+    user: User = Depends(require_user), session: Session = Depends(get_db)
 ) -> list[UserGameList]:
     return UserGameListRepository(session).list_for_user(user.id)
 
@@ -44,7 +44,7 @@ def list_library(
 def update_game(
     entry_id: uuid.UUID,
     payload: UserGameListUpdate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_user),
     session: Session = Depends(get_db),
 ) -> UserGameList:
     repository = UserGameListRepository(session)
@@ -58,7 +58,7 @@ def update_game(
 @router.delete("/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_game(
     entry_id: uuid.UUID,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_user),
     session: Session = Depends(get_db),
 ) -> None:
     repository = UserGameListRepository(session)
