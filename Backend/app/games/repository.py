@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.games.models import Game, Genre, Platform
@@ -33,6 +33,9 @@ class GameRepository:
         page: int,
         size: int,
         search: str | None = None,
+        genre_id: uuid.UUID | None = None,
+        platform_id: uuid.UUID | None = None,
+        year: int | None = None,
         sort: str = "title",
         descending: bool = False,
     ) -> tuple[list[tuple[Game, float]], int]:
@@ -40,6 +43,12 @@ class GameRepository:
         if search:
             pattern = f"%{search.strip()}%"
             filters.append(Game.title.ilike(pattern))
+        if genre_id is not None:
+            filters.append(Game.genres.any(Genre.id == genre_id))
+        if platform_id is not None:
+            filters.append(Game.platform_id == platform_id)
+        if year is not None:
+            filters.append(Game.year == year)
 
         count_query = select(func.count()).select_from(Game)
         if filters:
