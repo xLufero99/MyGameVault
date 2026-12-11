@@ -9,6 +9,7 @@ inyectan variables de entorno antes de importar la app, así no dependen de un
 from functools import lru_cache
 from urllib.parse import quote_plus
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +21,7 @@ class Settings(BaseSettings):
     supabase_url: str
     supabase_secret_key: str
     supabase_pooler_region: str = "us-east-1"
+    database_url_override: str | None = Field(default=None, validation_alias="DATABASE_URL")
 
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
@@ -27,6 +29,9 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str:
+        if self.database_url_override:
+            return self.database_url_override
+
         password = quote_plus(self.supabase_db_password)
         return (
             f"postgresql+psycopg://postgres.{self.supabase_project_ref}:{password}"
