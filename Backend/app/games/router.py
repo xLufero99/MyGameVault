@@ -1,8 +1,172 @@
-"""Rutas del módulo games (catalog + genres + platforms).
+"""Rutas públicas y administrativas del catálogo de juegos."""
 
-Sin endpoints todavía: la primera entrega solo expone GET /health en main.py.
-"""
+import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.db import get_db
+from app.core.dependencies import require_admin
+from app.games.models import Game, Genre, Platform
+from app.games.repository import GameRepository
+from app.games.schemas import (
+    GameCatalogRead,
+    GameCatalogResponse,
+    GameCreate,
+    GameRead,
+    GameUpdate,
+    GenreCreate,
+    GenreRead,
+    PlatformCreate,
+    PlatformRead,
+)
+from app.users.models import User
 
 router = APIRouter(prefix="/games", tags=["games"])
+admin_router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+@router.get("", response_model=GameCatalogResponse)
+def list_games(
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=20, ge=1, le=50),
+    search: str | None = Query(default=None, max_length=100),
+    genre_id: uuid.UUID | None = None,
+    platform_id: uuid.UUID | None = None,
+    year: int | None = Query(default=None, ge=1950, le=2100),
+    sort: str = Query(default="title", pattern="^(title|year|rating)$"),
+    descending: bool = False,
+    session: Session = Depends(get_db),
+) -> GameCatalogResponse:
+    rows, total = GameRepository(session).list_catalog(
+        page=page,
+        size=size,
+        search=search,
+        genre_id=genre_id,
+        platform_id=platform_id,
+        year=year,
+        sort=sort,
+        descending=descending,
+    )
+    items = [
+        GameCatalogRead.model_validate(game).model_copy(update={"average_rating": rating})
+        for game, rating in rows
+    ]
+    return GameCatalogResponse(
+        items=items,
+        total=total,
+        page=page,
+        size=size,
+        pages=(total + size - 1) // size,
+    )
+
+
+def _get_genres_or_404(repository: GameRepository, genre_ids: list[uuid.UUID]) -> list[Genre]:
+    genres = [repository.get_genre(genre_id) for genre_id in set(genre_ids)]
+    if len(genres) != len(genre_ids) or any(genre is None for genre in genres):
+        raise HTTPException(status_code=404, detail="Uno o más géneros no existen")
+    return [genre for genre in genres if genre is not None]
+
+
+@admin_router.post("/games", response_model=GameRead, status_code=status.HTTP_201_CREATED)
+def create_game(
+    payload: GameCreate,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> Game:
+    repository = GameRepository(session)
+    if repository.get_platform(payload.platform_id) is None:
+        raise HTTPException(status_code=404, detail="La plataforma no existe")
+    game = Game(
+        title=payload.title.strip(),
+        year=payload.year,
+        synopsis=payload.synopsis,
+        developer=payload.developer,
+        platform_id=payload.platform_id,
+        external_id=payload.external_id,
+        created_by=admin.id,
+        genres=_get_genres_or_404(repository, payload.genre_ids),
+    )
+    try:
+        repository.add(game)
+        repository.commit()
+        return game
+    except IntegrityError as exc:
+        repository.rollback()
+        raise HTTPException(status_code=409, detail="El juego ya existe") from exc
+
+
+@admin_router.patch("/games/{game_id}", response_model=GameRead)
+def update_game(
+    game_id: uuid.UUID,
+    payload: GameUpdate,
+    _: User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> Game:
+    repository = GameRepository(session)
+    game = repository.get(game_id)
+    if game is None:
+        raise HTTPException(status_code=404, detail="Juego no encontrado")
+    changes = payload.model_dump(exclude_unset=True, exclude={"genre_ids"})
+    for field, value in changes.items():
+        if value is not None or field in {"synopsis", "developer", "external_id"}:
+            setattr(game, field, value.strip() if isinstance(value, str) else value)
+    if payload.genre_ids is not None:
+        game.genres = _get_genres_or_404(repository, payload.genre_ids)
+    if payload.platform_id is not None and repository.get_platform(payload.platform_id) is None:
+        raise HTTPException(status_code=404, detail="La plataforma no existe")
+    try:
+        repository.commit()
+        return game
+    except IntegrityError as exc:
+        repository.rollback()
+        raise HTTPException(status_code=409, detail="El juego ya existe") from exc
+
+
+@admin_router.delete("/games/{game_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_game(
+    game_id: uuid.UUID,
+    _: User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> None:
+    repository = GameRepository(session)
+    game = repository.get(game_id)
+    if game is None:
+        raise HTTPException(status_code=404, detail="Juego no encontrado")
+    repository.delete(game)
+    repository.commit()
+
+
+@admin_router.post("/genres", response_model=GenreRead, status_code=status.HTTP_201_CREATED)
+def create_genre(
+    payload: GenreCreate,
+    _: User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> Genre:
+    repository = GameRepository(session)
+    genre = Genre(name=payload.name.strip())
+    try:
+        repository.add(genre)
+        repository.commit()
+        return genre
+    except IntegrityError as exc:
+        repository.rollback()
+        raise HTTPException(status_code=409, detail="El género ya existe") from exc
+
+
+@admin_router.post("/platforms", response_model=PlatformRead, status_code=status.HTTP_201_CREATED)
+def create_platform(
+    payload: PlatformCreate,
+    _: User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> Platform:
+    repository = GameRepository(session)
+    platform = Platform(name=payload.name.strip())
+    try:
+        repository.add(platform)
+        repository.commit()
+        return platform
+    except IntegrityError as exc:
+        repository.rollback()
+        raise HTTPException(status_code=409, detail="La plataforma ya existe") from exc
