@@ -1,8 +1,15 @@
-"""Rutas del módulo users.
+"""Rutas del módulo users."""
 
-Sin endpoints todavía: la primera entrega solo expone GET /health en main.py.
-"""
+from fastapi import APIRouter, Depends, status
+from sqlalchemy.orm import Session
 
-from fastapi import APIRouter
+from app.core.db import get_db
+from app.users.schemas import UserRead, UserRegister
+from app.users.service import register_user
 
-router = APIRouter(prefix="/users", tags=["users"])
+router = APIRouter(tags=["auth"])
+
+
+@router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+def register(payload: UserRegister, session: Session = Depends(get_db)) -> UserRead:
+    return register_user(session, payload.email, payload.username, payload.password)

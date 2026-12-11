@@ -30,6 +30,12 @@ class UserRepository:
         self._session.flush()
         return user
 
+    def commit(self) -> None:
+        self._session.commit()
+
+    def rollback(self) -> None:
+        self._session.rollback()
+
     def email_exists(self, email: str) -> bool:
         return self.find_by_email(email) is not None
 
