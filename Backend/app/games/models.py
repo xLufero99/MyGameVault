@@ -22,7 +22,7 @@ from sqlalchemy import (
     Uuid,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
 
@@ -40,6 +40,9 @@ class Genre(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    games: Mapped[list[Game]] = relationship(
+        secondary=games_genres, back_populates="genres"
+    )
 
 
 class Platform(Base):
@@ -47,6 +50,7 @@ class Platform(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    games: Mapped[list[Game]] = relationship(back_populates="platform")
 
 
 class Game(Base):
@@ -74,6 +78,11 @@ class Game(Base):
     )  # admin que lo añadió — BR-16
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    platform: Mapped[Platform] = relationship(back_populates="games")
+    genres: Mapped[list[Genre]] = relationship(
+        secondary=games_genres, back_populates="games"
     )
 
     # BR-15: un juego debe tener al menos un género en games_genres antes de
