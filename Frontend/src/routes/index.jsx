@@ -6,6 +6,7 @@ import GameDetails from "../pages/GameDetails/GameDetails";
 import MyVault from "../pages/MyVault/MyVault"; // Este será nuestro "Mis Listas"
 import Profile from "../pages/Profile/Profile";
 import Login from "../pages/Login/Login";
+import Register from "../pages/Register/Register";
 
 const router = createBrowserRouter([
   {
@@ -18,6 +19,7 @@ const router = createBrowserRouter([
       { path: "vault", element: <MyVault /> }, // Mis Listas
       { path: "profile", element: <Profile /> },
       { path: "login", element: <Login /> },
+      { path: "register", element: <Register /> },
     ],
   },
 ]);
