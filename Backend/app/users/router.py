@@ -12,10 +12,11 @@ from app.users.schemas import (
     TokenResponse,
     UserLogin,
     UserProfileRead,
+    UserProfileUpdate,
     UserRead,
     UserRegister,
 )
-from app.users.service import login_user, register_user
+from app.users.service import delete_user_account, login_user, register_user, update_user_profile
 from app.users.models import User
 from app.users.repository import UserRepository
 
@@ -64,3 +65,30 @@ def get_profile(
         profile_visibility=profile.profile_visibility,
         created_at=profile.created_at,
     )
+
+
+@profile_router.patch("/me", response_model=UserRead)
+def update_profile(
+    payload: UserProfileUpdate,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> User:
+    return update_user_profile(
+        session,
+        user,
+        avatar_url=payload.avatar_url if "avatar_url" in payload.model_fields_set else user.avatar_url,
+        bio=payload.bio if "bio" in payload.model_fields_set else user.bio,
+        profile_visibility=(
+            payload.profile_visibility
+            if "profile_visibility" in payload.model_fields_set
+            else user.profile_visibility
+        ),
+    )
+
+
+@profile_router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> None:
+    delete_user_account(session, user)
