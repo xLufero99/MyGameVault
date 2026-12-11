@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.users.models import ProfileVisibility, UserRole
 
@@ -17,6 +17,20 @@ class UserBase(BaseModel):
     bio: str | None = None
     role: UserRole = UserRole.USER
     profile_visibility: ProfileVisibility = ProfileVisibility.PUBLIC
+
+
+class UserRegister(BaseModel):
+    email: EmailStr
+    username: str = Field(min_length=3, max_length=30)
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("username")
+    @classmethod
+    def validate_username(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Username no puede estar vacío")
+        return value
 
 
 class UserRead(UserBase):
