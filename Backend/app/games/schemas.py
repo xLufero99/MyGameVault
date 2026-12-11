@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class GenreBase(BaseModel):
@@ -64,3 +64,25 @@ class GameCatalogResponse(BaseModel):
     page: int
     size: int
     pages: int
+
+
+class GenreCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=50)
+
+
+class PlatformCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=50)
+
+
+class GameCreate(GameBase):
+    genre_ids: list[uuid.UUID] = Field(min_length=1)
+
+
+class GameUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    year: int | None = Field(default=None, ge=1950, le=2100)
+    synopsis: str | None = None
+    developer: str | None = Field(default=None, max_length=255)
+    platform_id: uuid.UUID | None = None
+    external_id: str | None = Field(default=None, max_length=100)
+    genre_ids: list[uuid.UUID] | None = Field(default=None, min_length=1)

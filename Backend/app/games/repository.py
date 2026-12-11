@@ -27,6 +27,20 @@ class GameRepository:
     def get_platform(self, platform_id: uuid.UUID) -> Platform | None:
         return self._session.get(Platform, platform_id)
 
+    def add(self, entity: Game | Genre | Platform) -> Game | Genre | Platform:
+        self._session.add(entity)
+        self._session.flush()
+        return entity
+
+    def delete(self, game: Game) -> None:
+        self._session.delete(game)
+
+    def commit(self) -> None:
+        self._session.commit()
+
+    def rollback(self) -> None:
+        self._session.rollback()
+
     def list_catalog(
         self,
         *,
