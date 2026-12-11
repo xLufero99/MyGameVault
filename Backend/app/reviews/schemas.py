@@ -21,3 +21,12 @@ class ReviewRead(ReviewBase):
     created_at: datetime
     updated_at: datetime
     deleted_at: datetime | None = None
+
+
+class ReviewCreate(BaseModel):
+    game_id: uuid.UUID
+    content: str = Field(min_length=1, max_length=5000)
+
+
+class ReviewUpdate(BaseModel):
+    content: str = Field(min_length=1, max_length=5000)
