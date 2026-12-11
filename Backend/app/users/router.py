@@ -5,9 +5,11 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.db import get_db
 from app.core.config import settings
 from app.core.dependencies import get_optional_current_user, require_user
-from app.core.db import get_db
+from app.users.models import User
+from app.users.repository import UserRepository
 from app.users.schemas import (
     TokenResponse,
     UserLogin,
@@ -24,9 +26,6 @@ from app.users.service import (
     register_user,
     update_user_profile,
 )
-from app.users.models import User
-from app.users.repository import UserRepository
-
 router = APIRouter(tags=["auth"])
 profile_router = APIRouter(prefix="/users", tags=["users"])
 

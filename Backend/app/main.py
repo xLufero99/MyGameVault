@@ -10,11 +10,13 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.users.router import profile_router, router as users_router
-from app.games.router import admin_router, router as games_router
+from app.games.router import admin_router
+from app.games.router import router as games_router
 from app.lists.router import router as lists_router
 from app.ratings.router import router as ratings_router
 from app.reviews.router import router as reviews_router
+from app.users.router import profile_router
+from app.users.router import router as users_router
 
 app = FastAPI(title="MyGameVault API", version="0.1.0")
 
