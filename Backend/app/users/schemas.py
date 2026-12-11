@@ -51,3 +51,17 @@ class UserRead(UserBase):
     id: uuid.UUID
     created_at: datetime
     deleted_at: datetime | None = None
+
+
+class UserProfileRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    username: str
+    avatar_url: str | None = None
+    bio: str | None = None
+    role: UserRole | None = None
+    profile_visibility: ProfileVisibility
+    created_at: datetime
+    email: EmailStr | None = None
+    deleted_at: datetime | None = None

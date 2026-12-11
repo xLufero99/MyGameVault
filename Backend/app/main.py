@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.users.router import router as users_router
+from app.users.router import profile_router, router as users_router
 
 app = FastAPI(title="MyGameVault API", version="0.1.0")
 
@@ -21,6 +21,7 @@ app.add_middleware(
 )
 
 app.include_router(users_router, prefix="/api/auth")
+app.include_router(profile_router, prefix="/api")
 
 
 """Ruta de salud de la API."""
