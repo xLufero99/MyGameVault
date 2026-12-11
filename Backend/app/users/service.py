@@ -6,13 +6,15 @@ FR-24) y borrado de cuenta (FR-26, NFR-22).
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.security import create_access_token, hash_password, verify_password
-from app.users.models import User
+from app.users.models import ProfileVisibility, User
 from app.users.repository import UserRepository
 
 
@@ -45,6 +47,25 @@ class UserService:
                 detail="Email o username ya registrado",
             ) from exc
 
+    def update_profile(
+        self,
+        user: User,
+        *,
+        avatar_url: str | None,
+        bio: str | None,
+        profile_visibility: ProfileVisibility | None,
+    ) -> User:
+        user.avatar_url = avatar_url
+        user.bio = bio
+        if profile_visibility is not None:
+            user.profile_visibility = profile_visibility
+        self._repository.commit()
+        return user
+
+    def delete_account(self, user: User) -> None:
+        user.deleted_at = datetime.now(timezone.utc)
+        self._repository.commit()
+
 
 def register_user(session: Session, email: str, username: str, password: str) -> User:
     return UserService(UserRepository(session)).register(email, username, password)
@@ -72,3 +93,23 @@ def login_user(session: Session, identifier: str, password: str) -> tuple[str, U
         role=user.role.value,
     )
     return token, user
+
+
+def update_user_profile(
+    session: Session,
+    user: User,
+    *,
+    avatar_url: str | None,
+    bio: str | None,
+    profile_visibility: ProfileVisibility | None,
+) -> User:
+    return UserService(UserRepository(session)).update_profile(
+        user,
+        avatar_url=avatar_url,
+        bio=bio,
+        profile_visibility=profile_visibility,
+    )
+
+
+def delete_user_account(session: Session, user: User) -> None:
+    UserService(UserRepository(session)).delete_account(user)

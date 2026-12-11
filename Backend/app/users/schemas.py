@@ -65,3 +65,9 @@ class UserProfileRead(BaseModel):
     created_at: datetime
     email: EmailStr | None = None
     deleted_at: datetime | None = None
+
+
+class UserProfileUpdate(BaseModel):
+    avatar_url: str | None = Field(default=None, max_length=500)
+    bio: str | None = Field(default=None, max_length=2000)
+    profile_visibility: ProfileVisibility | None = None
