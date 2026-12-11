@@ -1,8 +1,68 @@
-"""Rutas del módulo lists (user_game_list).
+"""Rutas de la biblioteca personal."""
 
-Sin endpoints todavía: la primera entrega solo expone GET /health en main.py.
-"""
+import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
 
-router = APIRouter(prefix="/lists", tags=["lists"])
+from app.core.db import get_db
+from app.core.dependencies import get_current_user
+from app.lists.models import UserGameList
+from app.lists.repository import UserGameListRepository
+from app.lists.schemas import UserGameListCreate, UserGameListRead, UserGameListUpdate
+from app.lists.service import UserGameListService, add_to_library
+from app.users.models import User
+
+router = APIRouter(prefix="/lists", tags=["library"])
+
+
+@router.post("", response_model=UserGameListRead, status_code=status.HTTP_201_CREATED)
+def add_game(
+    payload: UserGameListCreate,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> UserGameList:
+    return add_to_library(
+        session,
+        user.id,
+        game_id=payload.game_id,
+        status=payload.status,
+        favorite=payload.favorite,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+    )
+
+
+@router.get("", response_model=list[UserGameListRead])
+def list_library(
+    user: User = Depends(get_current_user), session: Session = Depends(get_db)
+) -> list[UserGameList]:
+    return UserGameListRepository(session).list_for_user(user.id)
+
+
+@router.patch("/{entry_id}", response_model=UserGameListRead)
+def update_game(
+    entry_id: uuid.UUID,
+    payload: UserGameListUpdate,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> UserGameList:
+    repository = UserGameListRepository(session)
+    entry = repository.get_for_user(entry_id, user.id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Elemento no encontrado")
+    values = payload.model_dump(exclude_unset=True)
+    return UserGameListService(repository).update(entry, **values)
+
+
+@router.delete("/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_game(
+    entry_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> None:
+    repository = UserGameListRepository(session)
+    entry = repository.get_for_user(entry_id, user.id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Elemento no encontrado")
+    UserGameListService(repository).delete(entry)
