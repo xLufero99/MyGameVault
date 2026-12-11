@@ -15,8 +15,15 @@ from app.users.schemas import (
     UserProfileUpdate,
     UserRead,
     UserRegister,
+    UserStats,
 )
-from app.users.service import delete_user_account, login_user, register_user, update_user_profile
+from app.users.service import (
+    delete_user_account,
+    get_user_stats,
+    login_user,
+    register_user,
+    update_user_profile,
+)
 from app.users.models import User
 from app.users.repository import UserRepository
 
@@ -65,6 +72,21 @@ def get_profile(
         profile_visibility=profile.profile_visibility,
         created_at=profile.created_at,
     )
+
+
+@profile_router.get("/{user_id}/stats", response_model=UserStats)
+def profile_stats(
+    user_id: uuid.UUID,
+    viewer: User | None = Depends(get_optional_current_user),
+    session: Session = Depends(get_db),
+) -> UserStats:
+    profile = UserRepository(session).get(user_id)
+    if profile is None or profile.deleted_at is not None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
+    is_owner = viewer is not None and viewer.id == profile.id
+    if profile.profile_visibility.value != "public" and not is_owner:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Perfil privado")
+    return UserStats(**get_user_stats(session, user_id))
 
 
 @profile_router.patch("/me", response_model=UserRead)
