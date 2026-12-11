@@ -30,3 +30,7 @@ def create_access_token(*, user_id: str, email: str, username: str, role: str) -
         "exp": expires_at,
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def decode_access_token(token: str) -> dict[str, object]:
+    return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
