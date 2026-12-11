@@ -15,12 +15,12 @@ class FakeSession:
         return next((user for user in self.users if user.id == user_id), None)
 
     def scalar(self, statement):
+        value = statement.whereclause.right.value
         return next(
             (
                 user
                 for user in self.users
-                if user.email == statement.right.value
-                or user.username == statement.right.value
+                if user.email == value or user.username == value
             ),
             None,
         )
