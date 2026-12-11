@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.lists.models import GameListStatus
 
@@ -24,3 +24,30 @@ class UserGameListRead(UserGameListBase):
 
     id: uuid.UUID
     updated_at: datetime
+
+
+class UserGameListCreate(BaseModel):
+    game_id: uuid.UUID
+    status: GameListStatus = GameListStatus.PLAN_TO_PLAY
+    favorite: bool = False
+    start_date: date | None = None
+    end_date: date | None = None
+
+    @model_validator(mode="after")
+    def validate_dates(self) -> "UserGameListCreate":
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValueError("end_date no puede ser anterior a start_date")
+        return self
+
+
+class UserGameListUpdate(BaseModel):
+    status: GameListStatus | None = None
+    favorite: bool | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+
+    @model_validator(mode="after")
+    def validate_dates(self) -> "UserGameListUpdate":
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValueError("end_date no puede ser anterior a start_date")
+        return self
