@@ -67,3 +67,12 @@ def get_optional_current_user(
     if user is None or user.deleted_at is not None:
         raise _authentication_error()
     return user
+
+
+def require_admin(user: User = Depends(get_current_user)) -> User:
+    if user.role.value != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Se requieren permisos de administrador",
+        )
+    return user
