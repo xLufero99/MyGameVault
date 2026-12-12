@@ -1,5 +1,389 @@
+﻿import { Link, useSearchParams } from 'react-router';
+import { games } from '../../data/games.js';
+import GameCard from '../../components/games/GameCard.jsx';
+import { ScoreBadge } from '../../components/ui/ScoreBar.jsx';
+
+const DATA_GENRES = [...new Set(games.flatMap((game) => game.genre))];
+const FEATURED_GENRES = ['Action RPG', 'Metroidvania', 'Roguelike', 'Survival Horror', 'JRPG', 'Platformer', 'Simulation', 'Strategy', 'Open World', 'Visual Novel'];
+const ALL_GENRES = [...new Set([...DATA_GENRES, ...FEATURED_GENRES])].sort((a, b) => a.localeCompare(b));
+const ALL_PLATFORMS = [...new Set(games.flatMap((game) => game.platform))].sort((a, b) => a.localeCompare(b));
+const ALL_YEARS = [...new Set(games.map((game) => game.year))].sort((a, b) => b - a);
+
+const SORT_OPTIONS = [
+  { value: 'score', label: 'SCORE' },
+  { value: 'year', label: 'AÑO' },
+  { value: 'members', label: 'MIEMBROS' },
+  { value: 'title', label: 'TÍTULO' },
+];
+
+function getParam(searchParams, key) {
+  const value = searchParams.get(key);
+  return value ? value : '';
+}
+
 function Games() {
-  return <h1>Catálogo de videojuegos</h1>;
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const query = getParam(searchParams, 'search');
+  const genreParam = getParam(searchParams, 'genre');
+  const selectedGenre = ALL_GENRES.includes(genreParam) ? genreParam : '';
+  const platformParam = getParam(searchParams, 'platform');
+  const selectedPlatform = ALL_PLATFORMS.includes(platformParam) ? platformParam : '';
+  const yearParam = getParam(searchParams, 'year');
+  const yearNumber = Number(yearParam);
+  const hasYearFilter = yearParam !== '' && Number.isFinite(yearNumber) && ALL_YEARS.includes(yearNumber);
+  const sortParam = getParam(searchParams, 'sort');
+  const sortBy = SORT_OPTIONS.some((option) => option.value === sortParam) ? sortParam : 'score';
+
+  const minScoreRaw = getParam(searchParams, 'minScore');
+  const minScoreNumber = Number(minScoreRaw);
+  const minScore = Number.isFinite(minScoreNumber) && minScoreNumber >= 0 && minScoreNumber <= 10 ? minScoreNumber : 0;
+
+  const viewParam = getParam(searchParams, 'view');
+  const viewMode = viewParam === 'list' ? 'list' : 'grid';
+
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const filteredGames = games.filter((game) => {
+    if (normalizedQuery && !game.title.toLowerCase().includes(normalizedQuery)) return false;
+    if (selectedGenre && !game.genre.includes(selectedGenre)) return false;
+    if (selectedPlatform && !game.platform.includes(selectedPlatform)) return false;
+    if (hasYearFilter && game.year !== yearNumber) return false;
+    if (game.score < minScore) return false;
+    return true;
+  });
+
+  const results = [...filteredGames].sort((a, b) => {
+    if (sortBy === 'score') return b.score - a.score;
+    if (sortBy === 'year') return b.year - a.year;
+    if (sortBy === 'members') return b.members - a.members;
+    return a.title.localeCompare(b.title);
+  });
+
+  function updateParams(changes, options) {
+    const next = new URLSearchParams(searchParams);
+
+    Object.entries(changes).forEach(([key, value]) => {
+      if (value === '' || value === null || value === undefined) {
+        next.delete(key);
+      } else {
+        next.set(key, value);
+      }
+    });
+
+    setSearchParams(next, options);
+  }
+
+  function handleSearchChange(event) {
+    updateParams({ search: event.target.value }, { replace: true });
+  }
+
+  function toggleFilter(key, value) {
+    const current = getParam(searchParams, key);
+    updateParams({ [key]: current === value ? '' : value });
+  }
+
+  function handleYearChange(event) {
+    updateParams({ year: event.target.value });
+  }
+
+  function handleSortChange(event) {
+    const value = event.target.value;
+    updateParams({ sort: value === 'score' ? '' : value });
+  }
+
+  function handleMinScoreChange(event) {
+    const value = Number(event.target.value);
+    updateParams({ minScore: value === 0 ? '' : String(value) }, { replace: true });
+  }
+
+  function handleViewChange(mode) {
+    updateParams({ view: mode === 'grid' ? '' : mode });
+  }
+
+  function clearFilters() {
+    setSearchParams({}, { replace: true });
+  }
+
+  const hasActiveFilters = normalizedQuery !== '' || selectedGenre !== '' || selectedPlatform !== '' || hasYearFilter || minScore > 0 || sortBy !== 'score' || viewMode !== 'grid';
+
+  return (
+    <div className="animate-fade max-w-7xl mx-auto px-4 py-10">
+      <h1 className="sr-only">Catálogo de juegos</h1>
+      <div className="mb-8">
+        <div className="relative">
+          <span
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-vault-primary font-mono-custom"
+            aria-hidden="true"
+          >
+            &gt;
+          </span>
+          <input
+            type="text"
+            value={query}
+            onChange={handleSearchChange}
+            placeholder="BUSCAR JUEGOS..."
+            aria-label="Buscar juegos por título"
+            className="w-full bg-vault-card border border-vault-border pl-10 pr-10 py-4 text-vault-text outline-none focus:border-vault-primary transition-colors font-mono-custom placeholder:text-vault-muted"
+            style={{ fontSize: '0.8rem', letterSpacing: '0.04em' }}
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => updateParams({ search: '' }, { replace: true })}
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-sm hover:text-vault-red transition-colors text-vault-muted font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+              aria-label="Limpiar búsqueda"
+            >
+              X
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-8">
+        <aside className="space-y-5">
+          <div>
+            <div className="text-xs mb-2 font-pixel text-vault-primary" style={{ fontSize: '0.55rem', letterSpacing: '0.08em' }}>
+              <span aria-hidden="true">&gt; </span>GÉNERO
+            </div>
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={() => updateParams({ genre: '' })}
+                className={`w-full text-left text-xs px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${
+                  !selectedGenre
+                    ? 'border-vault-primary text-vault-primary bg-vault-primary/10'
+                    : 'border-vault-border text-vault-muted bg-transparent'
+                }`}
+                style={{ fontSize: '0.65rem' }}
+                aria-pressed={!selectedGenre}
+              >
+                {!selectedGenre && <span aria-hidden="true">&gt; </span>}TODOS
+              </button>
+              {ALL_GENRES.map((genre) => {
+                const active = selectedGenre === genre;
+                return (
+                  <button
+                    key={genre}
+                    type="button"
+                    onClick={() => toggleFilter('genre', genre)}
+                    className={`w-full text-left text-xs px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${
+                      active
+                        ? 'border-vault-primary text-vault-primary bg-vault-primary/10'
+                        : 'border-vault-border text-vault-muted bg-transparent'
+                    }`}
+                    style={{ fontSize: '0.65rem' }}
+                    aria-pressed={active}
+                  >
+                    {active && <span aria-hidden="true">&gt; </span>}{genre}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-xs mb-2 font-pixel text-vault-cyan" style={{ fontSize: '0.55rem', letterSpacing: '0.08em' }}>
+              <span aria-hidden="true">&gt; </span>PLATAFORMA
+            </div>
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={() => updateParams({ platform: '' })}
+                className={`w-full text-left text-xs px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${
+                  !selectedPlatform
+                    ? 'border-vault-cyan text-vault-cyan bg-vault-cyan/10'
+                    : 'border-vault-border text-vault-muted bg-transparent'
+                }`}
+                style={{ fontSize: '0.65rem' }}
+                aria-pressed={!selectedPlatform}
+              >
+                {!selectedPlatform && <span aria-hidden="true">&gt; </span>}TODAS
+              </button>
+              {ALL_PLATFORMS.map((platform) => {
+                const active = selectedPlatform === platform;
+                return (
+                  <button
+                    key={platform}
+                    type="button"
+                    onClick={() => toggleFilter('platform', platform)}
+                    className={`w-full text-left text-xs px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${
+                      active
+                        ? 'border-vault-cyan text-vault-cyan bg-vault-cyan/10'
+                        : 'border-vault-border text-vault-muted bg-transparent'
+                    }`}
+                    style={{ fontSize: '0.65rem' }}
+                    aria-pressed={active}
+                  >
+                    {active && <span aria-hidden="true">&gt; </span>}{platform}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs mb-2 font-pixel text-vault-yellow" style={{ fontSize: '0.55rem', letterSpacing: '0.08em' }} htmlFor="year-filter">
+              <span aria-hidden="true">&gt; </span>AÑO
+            </label>
+            <select
+              id="year-filter"
+              value={hasYearFilter ? String(yearNumber) : ''}
+              onChange={handleYearChange}
+              className="w-full bg-vault-card2 border border-vault-border px-3 py-2 text-vault-text outline-none focus:border-vault-primary font-mono-custom"
+              style={{ fontSize: '0.65rem' }}
+            >
+              <option value="">TODOS</option>
+              {ALL_YEARS.map((year) => (
+                <option key={year} value={year}>{year}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs mb-2 font-pixel text-vault-green" style={{ fontSize: '0.55rem', letterSpacing: '0.08em' }} htmlFor="score-filter">
+              <span aria-hidden="true">&gt; </span>SCORE MÍNIMO: {minScore.toFixed(0)}
+            </label>
+            <input
+              id="score-filter"
+              type="range"
+              min={0}
+              max={10}
+              step={1}
+              value={minScore}
+              onChange={handleMinScoreChange}
+              className="w-full accent-vault-primary"
+              style={{ cursor: 'pointer' }}
+            />
+            <div className="flex justify-between mt-1">
+              <span className="text-xs text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>0</span>
+              <span className="text-xs text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>10</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="w-full py-2 text-xs border border-vault-border hover:border-vault-red hover:text-vault-red transition-all text-vault-muted font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+            style={{ fontSize: '0.65rem' }}
+          >
+            X LIMPIAR FILTROS
+          </button>
+        </aside>
+
+        <div>
+          <div className="flex items-center justify-between mb-5 border-b border-vault-border pb-4 gap-4 flex-wrap">
+            <div className="text-sm text-vault-text font-mono-custom" style={{ fontSize: '0.7rem' }}>
+              <span className="text-vault-primary">{results.length}</span> JUEGOS ENCONTRADOS
+            </div>
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-2">
+                <label className="text-xs text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }} htmlFor="sort-filter">
+                  ORDENAR:
+                </label>
+                <select
+                  id="sort-filter"
+                  value={sortBy}
+                  onChange={handleSortChange}
+                  className="bg-vault-card2 border border-vault-border px-2 py-1 text-xs outline-none text-vault-text font-mono-custom focus:border-vault-primary"
+                  style={{ fontSize: '0.65rem' }}
+                >
+                  {SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex border border-vault-border">
+                <button
+                  type="button"
+                  onClick={() => handleViewChange('grid')}
+                  className={`px-3 py-1.5 text-xs transition-colors font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${
+                    viewMode === 'grid' ? 'bg-vault-primary text-vault-bg' : 'bg-transparent text-vault-muted'
+                  }`}
+                  style={{ fontSize: '0.6rem' }}
+                  aria-pressed={viewMode === 'grid'}
+                  aria-label="Vista en cuadrícula"
+                >
+                  [ ]
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleViewChange('list')}
+                  className={`px-3 py-1.5 text-xs transition-colors font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${
+                    viewMode === 'list' ? 'bg-vault-primary text-vault-bg' : 'bg-transparent text-vault-muted'
+                  }`}
+                  style={{ fontSize: '0.6rem' }}
+                  aria-pressed={viewMode === 'list'}
+                  aria-label="Vista en lista"
+                >
+                  ≡
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {viewMode === 'grid' && results.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+              {results.map((game) => (
+                <GameCard key={game.id} game={game} />
+              ))}
+            </div>
+          )}
+
+          {viewMode === 'list' && results.length > 0 && (
+            <div className="space-y-2">
+              {results.map((game, index) => (
+                <Link
+                  key={game.id}
+                  to={`/games/${game.id}`}
+                  className="w-full flex items-center gap-4 p-3 border border-vault-border bg-vault-card hover:border-vault-primary hover:shadow-card-hover transition-all text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                >
+                  <span className="w-6 text-xs text-right shrink-0 text-vault-muted font-mono-custom" style={{ fontSize: '0.65rem' }}>
+                    {index + 1}
+                  </span>
+                  <img src={game.cover} alt={`Portada de ${game.title}`} className="w-10 h-14 object-cover border border-vault-border shrink-0" loading="lazy" />
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold text-sm text-vault-text truncate hover:text-vault-primary">{game.title}</div>
+                    <div className="text-xs mt-0.5 text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>
+                      {game.year} · {game.developer} · {game.genre[0]}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    {game.platform.slice(0, 2).map((platform) => (
+                      <span key={platform} className="text-xs px-1.5 py-0.5 border border-vault-border text-vault-muted font-mono-custom" style={{ fontSize: '0.55rem' }}>
+                        {platform}
+                      </span>
+                    ))}
+                    <ScoreBadge score={game.score} size="xs" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+
+          {results.length === 0 && (
+            <div className="text-center py-20 border border-vault-border bg-vault-card">
+              <div className="text-5xl mb-4" aria-hidden="true">:/</div>
+              <div className="font-pixel text-vault-muted" style={{ fontSize: '0.6rem', letterSpacing: '0.08em', lineHeight: 2 }}>
+                SIN RESULTADOS<br />
+                <span style={{ fontSize: '0.5rem' }}>INTENTA CON OTROS FILTROS</span>
+              </div>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="mt-6 px-4 py-2 border border-vault-primary text-vault-primary font-mono-custom text-xs hover:shadow-primary transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                  style={{ fontSize: '0.65rem', letterSpacing: '0.06em' }}
+                >
+                  LIMPIAR FILTROS
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default Games;

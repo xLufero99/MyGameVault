@@ -155,7 +155,7 @@ function Home({ isLoggedIn = false }) {
                 {['Action RPG', 'Metroidvania', 'Roguelike', 'Survival Horror', 'JRPG', 'Platformer', 'Simulation', 'Strategy', 'Open World', 'Visual Novel'].map((genre) => (
                   <Link
                     key={genre}
-                    to="/games"
+                    to={`/games?genre=${encodeURIComponent(genre)}`}
                     className="px-3 py-2 border border-vault-border bg-vault-card hover:border-vault-cyan hover:text-vault-cyan transition-all duration-200 text-vault-muted font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
                     style={{ fontSize: '0.65rem', letterSpacing: '0.04em' }}
                   >
