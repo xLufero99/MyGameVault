@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.dependencies import require_admin
 from app.games.models import Game, Genre, Platform
+from app.games.rawg import search_rawg_games
 from app.games.repository import GameRepository
 from app.games.schemas import (
     GameCatalogRead,
@@ -16,6 +17,8 @@ from app.games.schemas import (
     GameCreate,
     GameRead,
     GameUpdate,
+    ExternalGameRead,
+    ExternalGameResponse,
     GenreCreate,
     GenreRead,
     PlatformCreate,
@@ -25,6 +28,36 @@ from app.users.models import User
 
 router = APIRouter(prefix="/games", tags=["games"])
 admin_router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+@router.get("/discover", response_model=ExternalGameResponse)
+def discover_games(
+    search: str | None = Query(default=None, max_length=100),
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=20, ge=1, le=40),
+) -> ExternalGameResponse:
+    data = search_rawg_games(search, page, size)
+    items = []
+    for game in data.get("results", []):
+        released = game.get("released")
+        items.append(
+            ExternalGameRead(
+                external_id=game["id"],
+                title=game.get("name", "Sin título"),
+                released=released,
+                year=int(released[:4]) if released and released[:4].isdigit() else None,
+                cover=game.get("background_image"),
+                rating=game.get("rating") or 0.0,
+                platforms=[item["platform"]["name"] for item in game.get("platforms", [])],
+                genres=[genre["name"] for genre in game.get("genres", [])],
+            )
+        )
+    return ExternalGameResponse(
+        items=items,
+        total=data.get("count", 0),
+        page=page,
+        size=size,
+    )
 
 
 @router.get("", response_model=GameCatalogResponse)

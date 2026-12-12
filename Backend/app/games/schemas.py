@@ -66,6 +66,24 @@ class GameCatalogResponse(BaseModel):
     pages: int
 
 
+class ExternalGameRead(BaseModel):
+    external_id: int
+    title: str
+    released: str | None = None
+    year: int | None = None
+    cover: str | None = None
+    rating: float = 0.0
+    platforms: list[str] = Field(default_factory=list)
+    genres: list[str] = Field(default_factory=list)
+
+
+class ExternalGameResponse(BaseModel):
+    items: list[ExternalGameRead]
+    total: int
+    page: int
+    size: int
+
+
 class GenreCreate(BaseModel):
     name: str = Field(min_length=1, max_length=50)
 
