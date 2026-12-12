@@ -35,7 +35,7 @@ function FloatingMusicPlayer() {
   return (
     <section
       aria-label="Reproductor de música"
-      className="fixed right-8 top-32 z-50 select-none md:right-24 md:top-28"
+      className="absolute right-8 top-8 z-30 select-none md:right-24 md:top-8"
     >
       <audio ref={audioRef} src={MUSIC_URL} loop onEnded={() => setIsPlaying(false)} />
       {isOpen && (

@@ -1,6 +1,5 @@
 import { Outlet } from "react-router";
 import Navbar from "./Navbar";
-import FloatingMusicPlayer from "../ui/FloatingMusicPlayer";
 
 function AppLayout() {
   // Por ahora false, luego conectaremos esto a la autenticación real
@@ -13,7 +12,6 @@ function AppLayout() {
       <main className="pt-14">
         <Outlet />
       </main>
-      <FloatingMusicPlayer />
     </div>
   );
 }
