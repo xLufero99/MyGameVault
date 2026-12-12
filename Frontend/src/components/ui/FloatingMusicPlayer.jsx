@@ -110,19 +110,21 @@ function FloatingMusicPlayer() {
             <button type="button" aria-label="Cerrar controles de música" className="text-vault-muted hover:text-vault-text" onClick={() => setIsOpen(false)}>×</button>
           </div>
           <p className="mb-2 font-mono text-[9px] text-vault-muted">{isPlaying ? "Reproduciendo música..." : "Listo para reproducir"}</p>
+          <div className="mb-2 flex gap-1">
+            <button type="button" aria-label={isPlaying ? "Pausar música" : "Reproducir música"} className="flex-1 border border-vault-secondary bg-vault-bg py-1 font-pixel text-[10px] text-vault-secondary hover:bg-vault-secondary hover:text-vault-bg" onClick={togglePlayback}>{isPlaying ? "Ⅱ PAUSA" : "▶ PLAY"}</button>
+            <button type="button" aria-label={isMuted ? "Activar sonido" : "Silenciar música"} className="border border-vault-primary bg-vault-bg px-2 font-mono text-xs text-vault-primary hover:bg-vault-primary hover:text-vault-bg" onClick={() => setIsMuted((current) => !current)}>{isMuted ? "×" : "♪"}</button>
+          </div>
           <label className="flex items-center gap-2 font-mono text-[10px]">
             <span>VOL</span>
             <input aria-label="Volumen" className="w-full accent-vault-primary" type="range" min="0" max="1" step="0.05" value={volume} onChange={(event) => setVolume(Number(event.target.value))} />
           </label>
         </div>
       )}
-      <div className="flex items-center gap-0.5 border-2 border-vault-primary bg-vault-bg p-0.5 shadow-[3px_3px_0_#000]">
-        <button type="button" aria-label={isPlaying ? "Pausar música" : "Reproducir música"} className="grid h-10 w-10 place-items-center border border-vault-secondary bg-vault-card transition hover:brightness-125" onClick={togglePlayback}>
-          <img src="/music-player.png" alt="" className="h-9 w-9 object-contain" style={{ imageRendering: "pixelated" }} />
+      {!isOpen && (
+        <button type="button" aria-label="Abrir reproductor de música" className="block h-14 w-14 rounded-sm border-2 border-vault-primary bg-vault-bg p-0.5 shadow-[3px_3px_0_#000] transition hover:brightness-125" onClick={() => setIsOpen(true)}>
+          <img src="/music-player.png" alt="Abrir reproductor" className="h-full w-full object-contain" style={{ imageRendering: "pixelated" }} />
         </button>
-        <button type="button" aria-label={isMuted ? "Activar sonido" : "Silenciar música"} className="grid h-8 w-6 place-items-center border border-vault-primary bg-vault-card font-mono text-xs text-vault-primary hover:bg-vault-primary hover:text-vault-bg" onClick={() => setIsMuted((current) => !current)}>{isMuted ? "×" : "♪"}</button>
-        <button type="button" aria-label="Mostrar controles de música" className="absolute -right-2 -top-2 grid h-4 w-4 place-items-center border border-vault-primary bg-vault-bg font-mono text-[10px] text-vault-primary hover:bg-vault-primary hover:text-vault-bg" onClick={() => setIsOpen((current) => !current)}>{isOpen ? "−" : "+"}</button>
-      </div>
+      )}
     </section>
   );
 }
