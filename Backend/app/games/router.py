@@ -12,13 +12,13 @@ from app.games.models import Game, Genre, Platform
 from app.games.rawg import search_rawg_games
 from app.games.repository import GameRepository
 from app.games.schemas import (
+    ExternalGameRead,
+    ExternalGameResponse,
     GameCatalogRead,
     GameCatalogResponse,
     GameCreate,
     GameRead,
     GameUpdate,
-    ExternalGameRead,
-    ExternalGameResponse,
     GenreCreate,
     GenreRead,
     PlatformCreate,
