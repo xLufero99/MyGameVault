@@ -32,7 +32,7 @@ function MusicWidget() {
   }
 
   return (
-    <div className="hidden w-40 shrink-0 flex-col items-center gap-1 overflow-hidden md:flex" aria-label="Reproductor de música">
+    <div className="hidden w-36 shrink-0 flex-col items-center gap-1 overflow-hidden md:flex" aria-label="Reproductor de música">
       <audio ref={audioRef} src="/music.mp3" loop onEnded={() => setIsPlaying(false)} />
       <div className="music-marquee w-full" title="Canción actual">
         <div className={`music-marquee-track ${!isPlaying ? 'music-marquee-paused' : ''}`}>
