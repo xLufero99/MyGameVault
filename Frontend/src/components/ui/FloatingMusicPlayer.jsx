@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 const MUSIC_URL = "/music.mp3";
 const POSITION_KEY = "mygamevault.music-player.position";
-const PLAYER_SIZE = 72;
+const PLAYER_SIZE = 48;
 
 function clampPosition(position) {
   if (typeof window === "undefined") return position;
@@ -23,8 +23,8 @@ function getInitialPosition() {
     // Use the default position when local storage contains invalid data.
   }
   return clampPosition({
-    x: window.innerWidth - PLAYER_SIZE - 24,
-    y: window.innerHeight - PLAYER_SIZE - 96,
+    x: window.innerWidth - PLAYER_SIZE - 18,
+    y: window.innerHeight - PLAYER_SIZE - 80,
   });
 }
 
@@ -104,22 +104,22 @@ function FloatingMusicPlayer() {
     >
       <audio ref={audioRef} src={MUSIC_URL} loop onEnded={() => setIsPlaying(false)} />
       {isOpen && (
-        <div className="mb-2 w-56 border-4 border-vault-primary bg-vault-card p-3 text-xs text-vault-text shadow-[4px_4px_0_#000]">
-          <div className="mb-3 flex items-center justify-between font-pixel text-[9px] text-vault-primary">
+        <div className="mb-2 w-48 border-2 border-vault-primary bg-vault-card p-2 text-xs text-vault-text shadow-[3px_3px_0_#000]">
+          <div className="mb-2 flex items-center justify-between font-pixel text-[8px] text-vault-primary">
             <span>VAULT RADIO</span>
             <button type="button" aria-label="Cerrar controles de música" className="text-vault-muted hover:text-vault-text" onClick={() => setIsOpen(false)}>×</button>
           </div>
-          <p className="mb-3 font-mono text-[10px] text-vault-muted">{isPlaying ? "Reproduciendo música..." : "Listo para reproducir"}</p>
+          <p className="mb-2 font-mono text-[9px] text-vault-muted">{isPlaying ? "Reproduciendo música..." : "Listo para reproducir"}</p>
           <label className="flex items-center gap-2 font-mono text-[10px]">
             <span>VOL</span>
             <input aria-label="Volumen" className="w-full accent-vault-primary" type="range" min="0" max="1" step="0.05" value={volume} onChange={(event) => setVolume(Number(event.target.value))} />
           </label>
         </div>
       )}
-      <div className="flex items-center gap-1 border-4 border-vault-primary bg-vault-bg p-1 shadow-[4px_4px_0_#000]">
-        <button type="button" aria-label={isPlaying ? "Pausar música" : "Reproducir música"} className="grid h-12 w-12 place-items-center border-2 border-vault-secondary bg-vault-card font-pixel text-lg text-vault-secondary transition hover:bg-vault-secondary hover:text-vault-bg" onClick={togglePlayback}>{isPlaying ? "Ⅱ" : "♫"}</button>
-        <button type="button" aria-label={isMuted ? "Activar sonido" : "Silenciar música"} className="grid h-12 w-8 place-items-center border-2 border-vault-primary bg-vault-card font-mono text-sm text-vault-primary hover:bg-vault-primary hover:text-vault-bg" onClick={() => setIsMuted((current) => !current)}>{isMuted ? "×" : "♪"}</button>
-        <button type="button" aria-label="Mostrar controles de música" className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center border-2 border-vault-primary bg-vault-bg font-mono text-xs text-vault-primary hover:bg-vault-primary hover:text-vault-bg" onClick={() => setIsOpen((current) => !current)}>{isOpen ? "−" : "+"}</button>
+      <div className="flex items-center gap-0.5 border-2 border-vault-primary bg-vault-bg p-0.5 shadow-[3px_3px_0_#000]">
+        <button type="button" aria-label={isPlaying ? "Pausar música" : "Reproducir música"} className="grid h-8 w-8 place-items-center border border-vault-secondary bg-vault-card font-pixel text-sm text-vault-secondary transition hover:bg-vault-secondary hover:text-vault-bg" onClick={togglePlayback}>{isPlaying ? "Ⅱ" : "♫"}</button>
+        <button type="button" aria-label={isMuted ? "Activar sonido" : "Silenciar música"} className="grid h-8 w-6 place-items-center border border-vault-primary bg-vault-card font-mono text-xs text-vault-primary hover:bg-vault-primary hover:text-vault-bg" onClick={() => setIsMuted((current) => !current)}>{isMuted ? "×" : "♪"}</button>
+        <button type="button" aria-label="Mostrar controles de música" className="absolute -right-2 -top-2 grid h-4 w-4 place-items-center border border-vault-primary bg-vault-bg font-mono text-[10px] text-vault-primary hover:bg-vault-primary hover:text-vault-bg" onClick={() => setIsOpen((current) => !current)}>{isOpen ? "−" : "+"}</button>
       </div>
     </section>
   );
