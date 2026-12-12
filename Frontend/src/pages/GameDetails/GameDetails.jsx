@@ -4,6 +4,7 @@ import { games, mockReviews } from '../../data/games.js';
 import { ScoreBadge, ScoreBar } from '../../components/ui/ScoreBar.jsx';
 import { isValidScore, scoreColor } from '../../utils/score.js';
 import GameCard from '../../components/games/GameCard.jsx';
+import FloatingMusicPlayer from '../../components/ui/FloatingMusicPlayer.jsx';
 
 const STATUS_OPTIONS = [
   { value: 'playing', label: '▶ JUGANDO' },
@@ -124,7 +125,8 @@ function GameDetailsContent({ game }) {
   }
 
   return (
-    <div className="animate-fade">
+    <div className="animate-fade relative">
+      <FloatingMusicPlayer />
       <div className="border-b border-vault-border bg-vault-card">
         <div className="max-w-7xl mx-auto px-4 py-2 flex items-center gap-2 text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>
           <Link to="/" className="hover:text-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary">INICIO</Link>
