@@ -6,20 +6,20 @@ FR-24) y borrado de cuenta (FR-26, NFR-22).
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from sqlalchemy import func, select
 
-from app.core.config import settings
 from app.core.security import create_access_token, hash_password, verify_password
-from app.users.models import ProfileVisibility, User
-from app.users.repository import UserRepository
 from app.lists.models import GameListStatus, UserGameList
 from app.ratings.models import Rating
 from app.reviews.models import Review
+from app.users.models import ProfileVisibility, User
+from app.users.repository import UserRepository
 
 
 class UserService:
