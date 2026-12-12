@@ -28,6 +28,14 @@ function safeText(value, fallback = 'Sin información') {
   return fallback;
 }
 
+function statusLabel(status) {
+  return STATUS_TABS.find((tab) => tab.value === status)?.label ?? 'SIN ESTADO';
+}
+
+function statusClass(status) {
+  return STATUS_TABS.find((tab) => tab.value === status)?.active ?? 'text-vault-muted border-vault-border';
+}
+
 function CoverThumb({ src, alt }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
@@ -65,8 +73,8 @@ function MyVault() {
   const profileName = safeText(userProfile?.username, 'Usuario');
 
   return (
-    <div className="animate-fade max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-12">
-      <div className="mb-8 lg:mb-10">
+    <div className="animate-fade max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 lg:py-12">
+      <div className="mb-6 sm:mb-8 lg:mb-10">
         <p className="text-vault-muted font-mono-custom mb-4 text-[0.72rem] sm:text-xs leading-relaxed max-w-2xl">
           Biblioteca de ejemplo (datos simulados). No hay sesión real ni cambios guardados.
         </p>
@@ -78,7 +86,7 @@ function MyVault() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px border border-vault-border mb-8 overflow-hidden">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px border border-vault-border mb-6 sm:mb-8 overflow-hidden">
         {TABS.map((tab) => (
           <div key={tab.value} className="bg-vault-card px-3 py-4 sm:px-4 sm:py-5 text-center min-w-0">
             <div className={`font-bold font-mono-custom text-2xl sm:text-[1.75rem] lg:text-[1.9rem] leading-none ${tab.stat}`}>
@@ -91,31 +99,33 @@ function MyVault() {
         ))}
       </div>
 
-      <div className="flex border-b border-vault-border mb-8 overflow-x-auto" role="group" aria-label="Filtros de biblioteca">
-        {TABS.map((tab) => {
-          const active = activeStatus === tab.value;
-          return (
-            <button
-              key={tab.value}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setActiveStatus(tab.value)}
-              className={`flex items-center gap-2.5 px-4 sm:px-5 py-3.5 text-[0.72rem] sm:text-[0.82rem] lg:text-sm shrink-0 border-b-2 -mb-px transition-all duration-150 font-mono-custom bg-transparent tracking-[0.06em] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${
-                active ? tab.active : 'text-vault-muted border-transparent'
-              }`}
-            >
-              <span className={`w-2 h-2 ${tab.dot} shrink-0`} aria-hidden="true" />
-              {tab.label}
-              <span className={`px-1.5 py-0.5 text-[0.62rem] sm:text-[0.7rem] leading-none ${active ? tab.countActive : 'bg-vault-card2 text-vault-muted'}`}>
-                {counts[tab.value] ?? 0}
-              </span>
-            </button>
-          );
-        })}
+      <div className="mb-6 sm:mb-8" role="group" aria-label="Filtros de biblioteca">
+        <div className="flex flex-wrap lg:flex-nowrap gap-2 lg:gap-0 lg:border-b lg:border-vault-border">
+          {TABS.map((tab) => {
+            const active = activeStatus === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setActiveStatus(tab.value)}
+                className={`flex items-center gap-2 px-3 sm:px-4 lg:px-5 py-2.5 lg:py-3.5 text-[0.68rem] sm:text-[0.78rem] lg:text-sm border lg:border-0 lg:border-b-2 lg:-mb-px transition-all duration-150 font-mono-custom bg-vault-card lg:bg-transparent tracking-[0.06em] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${
+                  active ? `${tab.active} border-current` : 'text-vault-muted border-vault-border lg:border-transparent'
+                }`}
+              >
+                <span className={`w-2 h-2 ${tab.dot} shrink-0`} aria-hidden="true" />
+                <span className="whitespace-nowrap">{tab.label}</span>
+                <span className={`px-1.5 py-0.5 text-[0.6rem] sm:text-[0.68rem] leading-none ${active ? tab.countActive : 'bg-vault-card2 text-vault-muted'}`}>
+                  {counts[tab.value] ?? 0}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="text-center py-20 sm:py-24 border border-vault-border bg-vault-card px-4">
+        <div className="text-center py-14 sm:py-20 lg:py-24 border border-vault-border bg-vault-card px-4">
           <div className="text-5xl sm:text-6xl mb-5 text-vault-muted" aria-hidden="true">:/</div>
           <div className="font-pixel text-vault-muted text-[0.72rem] sm:text-sm tracking-[0.08em] leading-[2.1]">
             LISTA VACÍA<br />
@@ -129,8 +139,81 @@ function MyVault() {
           </Link>
         </div>
       ) : (
-        <div className="border border-vault-border overflow-hidden">
-          <div className="overflow-x-auto">
+        <div className="border border-vault-border overflow-hidden bg-vault-card">
+          <div className="lg:hidden divide-y divide-vault-border">
+            {filtered.map((game, index) => {
+              const platforms = Array.isArray(game.platform) ? game.platform : [];
+              const title = safeText(game.title, 'Juego sin título');
+              const userScore = isValidUserScore(game.userScore) ? game.userScore : null;
+              return (
+                <article key={game.id} className="p-4 sm:p-5">
+                  <div className="flex gap-4 min-w-0">
+                    <Link
+                      to={`/games/${game.id}`}
+                      className="shrink-0 self-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                      aria-label={`Ver detalle de ${title}`}
+                    >
+                      <CoverThumb src={game.cover} alt={`Portada de ${title}`} />
+                    </Link>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-vault-muted font-mono-custom text-[0.65rem] mb-1">#{index + 1}</p>
+                          <Link
+                            to={`/games/${game.id}`}
+                            className="font-semibold text-base sm:text-[1.05rem] text-vault-text hover:text-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary block leading-snug break-words"
+                          >
+                            {title}
+                          </Link>
+                          <p className="text-vault-muted font-mono-custom mt-1.5 text-xs sm:text-[0.8rem] leading-relaxed break-words">
+                            {safeText(game.year, 'Año N/D')} · {safeText(game.developer)}
+                          </p>
+                        </div>
+                        <div className="shrink-0">
+                          {userScore !== null ? (
+                            <div className="flex items-center">
+                              <ScoreBadge score={userScore} size="sm" />
+                              <span className="sr-only">Puntuación personal</span>
+                            </div>
+                          ) : (
+                            <span className="text-vault-muted font-mono-custom text-sm" aria-label="Sin puntuación personal">—</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {platforms.slice(0, 2).map((platform) => (
+                          <span key={platform} className="text-[0.68rem] sm:text-xs px-2 py-1 border border-vault-border text-vault-muted font-mono-custom leading-none">
+                            {platform}
+                          </span>
+                        ))}
+                      </div>
+
+                      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.68rem] sm:text-xs font-mono-custom">
+                        <span className={`px-2 py-1 border ${statusClass(game.status)}`}>{statusLabel(game.status)}</span>
+                        <span className="text-vault-muted">
+                          <span className="sr-only">Fecha: </span>
+                          <span aria-hidden="true">—</span>
+                          <span className="sr-only">Fecha no disponible</span>
+                        </span>
+                        <button
+                          type="button"
+                          disabled
+                          title="Edición no disponible en esta demo visual"
+                          className="ml-auto px-3 py-2 border border-vault-border text-vault-muted/60 cursor-not-allowed font-mono-custom tracking-[0.04em]"
+                          aria-label={`Editar ${title} (no disponible en demo)`}
+                        >
+                          EDITAR
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full min-w-[920px] border-collapse bg-vault-card">
               <colgroup>
                 <col className="w-[56px]" />
@@ -170,7 +253,7 @@ function MyVault() {
                       <td className="px-4 sm:px-5 py-4 align-middle">
                         <Link
                           to={`/games/${game.id}`}
-                          className="block w-12 sm:w-14 lg:w-16 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                          className="block w-16 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
                           aria-label={`Ver detalle de ${title}`}
                         >
                           <CoverThumb src={game.cover} alt={`Portada de ${title}`} />
