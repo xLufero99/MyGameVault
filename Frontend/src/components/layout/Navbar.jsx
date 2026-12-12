@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Link } from "react-router";
+import MusicWidget from './MusicWidget';
 
 const NAV_ITEMS = [
   { label: 'INICIO', path: '/' },
@@ -70,6 +71,8 @@ export default function Navbar({ isLoggedIn, onLogout }) {
             </NavLink>
           ))}
         </nav>
+
+        <MusicWidget />
 
         {/* Right side */}
         <div className="ml-auto flex items-center gap-2 sm:gap-3">

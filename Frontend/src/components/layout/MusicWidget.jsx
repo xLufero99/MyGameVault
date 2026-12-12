@@ -1,0 +1,53 @@
+import { useEffect, useRef, useState } from 'react';
+
+function MusicWidget() {
+  const audioRef = useRef(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [volume, setVolume] = useState(0.75);
+
+  useEffect(() => {
+    if (!audioRef.current) return;
+    audioRef.current.volume = volume;
+  }, [volume]);
+
+  async function togglePlayback() {
+    if (!audioRef.current) return;
+    if (isPlaying) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+      return;
+    }
+    try {
+      await audioRef.current.play();
+      setIsPlaying(true);
+    } catch {
+      setIsPlaying(false);
+    }
+  }
+
+  function restartTrack() {
+    if (!audioRef.current) return;
+    audioRef.current.currentTime = 0;
+    if (!isPlaying) togglePlayback();
+  }
+
+  return (
+    <div className="hidden w-52 shrink-0 flex-col items-center gap-1 overflow-hidden md:flex" aria-label="Reproductor de música">
+      <audio ref={audioRef} src="/music.mp3" loop onEnded={() => setIsPlaying(false)} />
+      <div className="music-marquee w-full" title="Canción actual">
+        <div className={`music-marquee-track ${!isPlaying ? 'music-marquee-paused' : ''}`}>
+          <span>REPRODUCIENDO · MUSICVAULT RADIO · </span>
+          <span aria-hidden="true">REPRODUCIENDO · MUSICVAULT RADIO · </span>
+        </div>
+      </div>
+      <div className="flex items-center justify-center gap-5 text-vault-primary">
+        <button type="button" aria-label="Reiniciar música" className="music-control" onClick={restartTrack}>◀|</button>
+        <button type="button" aria-label={isPlaying ? 'Pausar música' : 'Reproducir música'} className="music-control text-base" onClick={togglePlayback}>{isPlaying ? 'Ⅱ' : '▶'}</button>
+        <button type="button" aria-label="Reiniciar canción" className="music-control" onClick={restartTrack}>|▶</button>
+      </div>
+      <input aria-label="Volumen" className="music-volume" type="range" min="0" max="1" step="0.05" value={volume} onChange={(event) => setVolume(Number(event.target.value))} />
+    </div>
+  );
+}
+
+export default MusicWidget;
