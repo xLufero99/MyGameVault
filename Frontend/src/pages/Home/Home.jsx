@@ -5,6 +5,7 @@ import GameCard from '../../components/games/GameCard.jsx';
 import { ScoreBadge, ScoreBar } from '../../components/ui/ScoreBar.jsx';
 import { scoreColor } from '../../utils/score.js';
 import { getDiscoverGames } from '../../services/api.js';
+import FloatingMusicPlayer from '../../components/ui/FloatingMusicPlayer.jsx';
 
 function SectionTitle({ children }) {
   return (
@@ -53,7 +54,8 @@ function Home({ isLoggedIn = false }) {
   if (!featured) return null;
 
   return (
-    <div className="animate-fade">
+    <div className="animate-fade relative">
+      <FloatingMusicPlayer />
       <section className="relative overflow-hidden scanlines">
         <div
           className="absolute inset-0 bg-cover bg-center"
