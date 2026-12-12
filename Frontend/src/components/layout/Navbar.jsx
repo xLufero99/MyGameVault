@@ -40,7 +40,7 @@ export default function Navbar({ isLoggedIn, onLogout }) {
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-vault-bg/95 backdrop-blur-sm border-b border-vault-border">
-      <div className="max-w-7xl mx-auto px-4 h-14 flex items-center gap-4 md:gap-6">
+      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center gap-4 md:gap-6">
         
         {/* Logo */}
         <Link
@@ -101,7 +101,7 @@ export default function Navbar({ isLoggedIn, onLogout }) {
           ) : (
             <Link
               to="/login"
-              className="flex items-center gap-2 px-3 sm:px-4 py-1.5 border text-xs font-medium transition-all duration-200 hover:shadow-primary border-vault-primary text-vault-primary font-mono-custom tracking-wider focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+              className="flex items-center gap-2 px-3 sm:px-4 py-2 border text-xs font-medium transition-all duration-200 hover:shadow-primary border-vault-primary text-vault-primary font-mono-custom tracking-wider focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
               onClick={closeMenu}
             >
               LOGIN <span aria-hidden="true">▶</span>

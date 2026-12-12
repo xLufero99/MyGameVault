@@ -9,7 +9,7 @@ function AppLayout() {
   return (
     <div className="min-h-screen bg-vault-bg">
       <Navbar isLoggedIn={isLoggedIn} onLogout={handleLogout} />
-      <main className="pt-14">
+      <main className="pt-16">
         <Outlet />
       </main>
     </div>
