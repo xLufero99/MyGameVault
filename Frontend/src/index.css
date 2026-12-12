@@ -52,7 +52,7 @@ body {
 .music-marquee-paused { animation-play-state: paused; opacity: 0.65; }
 .music-control { background: transparent; border: 0; color: var(--px-primary); cursor: pointer; font-size: 0.48rem; line-height: 1; filter: drop-shadow(0 0 5px rgba(224,64,251,0.7)); transition: transform .12s ease, color .15s ease; }
 .music-control:hover { color: #f5d0fe; transform: scale(1.12); }
-.music-play-control { color: #fff; font-size: 1rem; filter: drop-shadow(0 0 5px rgba(255,255,255,.85)); }
+.music-play-control { color: #fff; font-size: 0.85rem; filter: drop-shadow(0 0 5px rgba(255,255,255,.85)); }
 .music-play-control:hover { color: #fff; }
 .music-volume { appearance: none; width: 78%; height: 2px; outline: none; box-shadow: 0 0 5px rgba(224,64,251,.45); }
 .music-volume::-webkit-slider-thumb { appearance: none; width: 8px; height: 8px; border-radius: 50%; background: white; border: 1.5px solid var(--px-primary); box-shadow: 0 0 6px var(--px-primary); }
