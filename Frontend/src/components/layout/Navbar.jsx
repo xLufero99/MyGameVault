@@ -74,7 +74,9 @@ export default function Navbar({ isLoggedIn, onLogout }) {
 
         {/* Right side */}
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          <MusicWidget />
+          <div className="mr-8">
+            <MusicWidget />
+          </div>
           {isLoggedIn ? (
             <div className="flex items-center gap-2 sm:gap-3">
               <Link
