@@ -56,7 +56,7 @@ function FloatingMusicPlayer() {
         </div>
       )}
       {!isOpen && (
-        <button type="button" aria-label="Abrir reproductor de música" className="block h-14 w-14 border-0 bg-transparent p-0 transition hover:brightness-125" onClick={() => setIsOpen(true)}>
+        <button type="button" aria-label="Abrir reproductor de música" className="block h-14 w-14 border-0 bg-transparent p-0 transition hover:brightness-125 md:h-24 md:w-24" onClick={() => setIsOpen(true)}>
           <img src="/music-player.png" alt="Abrir reproductor" className="h-full w-full object-contain" style={{ imageRendering: "pixelated" }} />
         </button>
       )}
