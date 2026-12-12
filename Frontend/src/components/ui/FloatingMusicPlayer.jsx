@@ -1,51 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 
 const MUSIC_URL = "/music.mp3";
-const POSITION_KEY = "mygamevault.music-player.position";
-const PLAYER_SIZE = 48;
-
-function clampPosition(position) {
-  if (typeof window === "undefined") return position;
-  return {
-    x: Math.max(8, Math.min(position.x, window.innerWidth - PLAYER_SIZE - 8)),
-    y: Math.max(8, Math.min(position.y, window.innerHeight - PLAYER_SIZE - 8)),
-  };
-}
-
-function getInitialPosition() {
-  if (typeof window === "undefined") return { x: 24, y: 24 };
-  try {
-    const saved = JSON.parse(localStorage.getItem(POSITION_KEY));
-    if (saved && typeof saved.x === "number" && typeof saved.y === "number") {
-      return clampPosition(saved);
-    }
-  } catch {
-    // Use the default position when local storage contains invalid data.
-  }
-  return clampPosition({
-    x: window.innerWidth - PLAYER_SIZE - 18,
-    y: window.innerHeight - PLAYER_SIZE - 80,
-  });
-}
 
 function FloatingMusicPlayer() {
   const audioRef = useRef(null);
-  const dragRef = useRef(null);
-  const movedRef = useRef(false);
-  const [position, setPosition] = useState(getInitialPosition);
   const [isOpen, setIsOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(0.55);
-  const [isDragging, setIsDragging] = useState(false);
-
-  useEffect(() => localStorage.setItem(POSITION_KEY, JSON.stringify(position)), [position]);
-
-  useEffect(() => {
-    const handleResize = () => setPosition((current) => clampPosition(current));
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
 
   useEffect(() => {
     if (!audioRef.current) return;
@@ -70,44 +32,14 @@ function FloatingMusicPlayer() {
     }
   }
 
-  function startDragging(event) {
-    if (event.target.closest("[data-no-drag]")) return;
-    dragRef.current = {
-      offsetX: event.clientX - position.x,
-      offsetY: event.clientY - position.y,
-    };
-    movedRef.current = false;
-    setIsDragging(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-
-  function drag(event) {
-    if (!dragRef.current) return;
-    movedRef.current = true;
-    setPosition(clampPosition({
-      x: event.clientX - dragRef.current.offsetX,
-      y: event.clientY - dragRef.current.offsetY,
-    }));
-  }
-
-  function stopDragging() {
-    dragRef.current = null;
-    setIsDragging(false);
-  }
-
   return (
     <section
       aria-label="Reproductor de música"
-      className={`fixed z-50 select-none ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
-      style={{ left: position.x, top: position.y, touchAction: "none" }}
-      onPointerDown={startDragging}
-      onPointerMove={drag}
-      onPointerUp={stopDragging}
-      onPointerCancel={stopDragging}
+      className="fixed right-8 top-32 z-50 select-none md:right-24 md:top-28"
     >
       <audio ref={audioRef} src={MUSIC_URL} loop onEnded={() => setIsPlaying(false)} />
       {isOpen && (
-        <div data-no-drag className="mb-2 w-48 border-2 border-vault-primary bg-vault-card p-2 text-xs text-vault-text shadow-[3px_3px_0_#000]">
+        <div className="mb-2 w-48 border-2 border-vault-primary bg-vault-card p-2 text-xs text-vault-text shadow-[3px_3px_0_#000]">
           <div className="mb-2 flex items-center justify-between font-pixel text-[8px] text-vault-primary">
             <span>VAULT RADIO</span>
             <button type="button" aria-label="Cerrar controles de música" className="text-vault-muted hover:text-vault-text" onClick={() => setIsOpen(false)}>×</button>
@@ -124,7 +56,7 @@ function FloatingMusicPlayer() {
         </div>
       )}
       {!isOpen && (
-        <button type="button" aria-label="Abrir reproductor de música" className="block h-14 w-14 border-0 bg-transparent p-0 transition hover:brightness-125" onClick={() => { if (!movedRef.current) setIsOpen(true); movedRef.current = false; }}>
+        <button type="button" aria-label="Abrir reproductor de música" className="block h-14 w-14 border-0 bg-transparent p-0 transition hover:brightness-125" onClick={() => setIsOpen(true)}>
           <img src="/music-player.png" alt="Abrir reproductor" className="h-full w-full object-contain" style={{ imageRendering: "pixelated" }} />
         </button>
       )}
