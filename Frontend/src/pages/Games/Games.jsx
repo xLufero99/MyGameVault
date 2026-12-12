@@ -2,12 +2,8 @@
 import { games } from '../../data/games.js';
 import GameCard from '../../components/games/GameCard.jsx';
 import { ScoreBadge } from '../../components/ui/ScoreBar.jsx';
-
-const DATA_GENRES = [...new Set(games.flatMap((game) => game.genre))];
-const FEATURED_GENRES = ['Action RPG', 'Metroidvania', 'Roguelike', 'Survival Horror', 'JRPG', 'Platformer', 'Simulation', 'Strategy', 'Open World', 'Visual Novel'];
-const ALL_GENRES = [...new Set([...DATA_GENRES, ...FEATURED_GENRES])].sort((a, b) => a.localeCompare(b));
-const ALL_PLATFORMS = [...new Set(games.flatMap((game) => game.platform))].sort((a, b) => a.localeCompare(b));
-const ALL_YEARS = [...new Set(games.map((game) => game.year))].sort((a, b) => b - a);
+import { useEffect, useState } from 'react';
+import { getDiscoverGames } from '../../services/api.js';
 
 const SORT_OPTIONS = [
   { value: 'score', label: 'SCORE' },
@@ -23,8 +19,41 @@ function getParam(searchParams, key) {
 
 function Games() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [games, setGames] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const query = getParam(searchParams, 'search');
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError('');
+    getDiscoverGames({ search: query })
+      .then((data) => {
+        if (!active) return;
+        setGames(data.items.map((game) => ({
+          id: game.external_id,
+          title: game.title,
+          cover: game.cover,
+          genre: game.genres,
+          platform: game.platforms,
+          developer: 'RAWG',
+          year: game.year ?? 0,
+          score: game.rating,
+          members: 0,
+        })));
+      })
+      .catch((reason) => active && setLoadError(reason.message))
+      .finally(() => active && setLoading(false));
+
+    return () => {
+      active = false;
+    };
+  }, [query]);
+
+  const ALL_GENRES = [...new Set(games.flatMap((game) => game.genre))].sort((a, b) => a.localeCompare(b));
+  const ALL_PLATFORMS = [...new Set(games.flatMap((game) => game.platform))].sort((a, b) => a.localeCompare(b));
+  const ALL_YEARS = [...new Set(games.map((game) => game.year).filter(Boolean))].sort((a, b) => b - a);
   const genreParam = getParam(searchParams, 'genre');
   const selectedGenre = ALL_GENRES.includes(genreParam) ? genreParam : '';
   const platformParam = getParam(searchParams, 'platform');
@@ -110,6 +139,12 @@ function Games() {
   return (
     <div className="animate-fade max-w-7xl mx-auto px-4 py-10">
       <h1 className="sr-only">Catálogo de juegos</h1>
+      {loading && <p className="mb-6 text-vault-muted font-mono-custom">CARGANDO DATOS DE RAWG...</p>}
+      {loadError && (
+        <p className="mb-6 border border-vault-red p-4 text-vault-red font-mono-custom">
+          ERROR AL CARGAR EL CATÁLOGO: {loadError}
+        </p>
+      )}
       <div className="mb-8">
         <div className="relative">
           <span
