@@ -31,6 +31,7 @@ function getInitialPosition() {
 function FloatingMusicPlayer() {
   const audioRef = useRef(null);
   const dragRef = useRef(null);
+  const movedRef = useRef(false);
   const [position, setPosition] = useState(getInitialPosition);
   const [isOpen, setIsOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -70,17 +71,19 @@ function FloatingMusicPlayer() {
   }
 
   function startDragging(event) {
-    if (event.target.closest("button, input")) return;
+    if (event.target.closest("[data-no-drag]")) return;
     dragRef.current = {
       offsetX: event.clientX - position.x,
       offsetY: event.clientY - position.y,
     };
+    movedRef.current = false;
     setIsDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function drag(event) {
     if (!dragRef.current) return;
+    movedRef.current = true;
     setPosition(clampPosition({
       x: event.clientX - dragRef.current.offsetX,
       y: event.clientY - dragRef.current.offsetY,
@@ -104,7 +107,7 @@ function FloatingMusicPlayer() {
     >
       <audio ref={audioRef} src={MUSIC_URL} loop onEnded={() => setIsPlaying(false)} />
       {isOpen && (
-        <div className="mb-2 w-48 border-2 border-vault-primary bg-vault-card p-2 text-xs text-vault-text shadow-[3px_3px_0_#000]">
+        <div data-no-drag className="mb-2 w-48 border-2 border-vault-primary bg-vault-card p-2 text-xs text-vault-text shadow-[3px_3px_0_#000]">
           <div className="mb-2 flex items-center justify-between font-pixel text-[8px] text-vault-primary">
             <span>VAULT RADIO</span>
             <button type="button" aria-label="Cerrar controles de música" className="text-vault-muted hover:text-vault-text" onClick={() => setIsOpen(false)}>×</button>
@@ -121,7 +124,7 @@ function FloatingMusicPlayer() {
         </div>
       )}
       {!isOpen && (
-        <button type="button" aria-label="Abrir reproductor de música" className="block h-14 w-14 rounded-sm border-2 border-vault-primary bg-vault-bg p-0.5 shadow-[3px_3px_0_#000] transition hover:brightness-125" onClick={() => setIsOpen(true)}>
+        <button type="button" aria-label="Abrir reproductor de música" className="block h-14 w-14 border-0 bg-transparent p-0 transition hover:brightness-125" onClick={() => { if (!movedRef.current) setIsOpen(true); movedRef.current = false; }}>
           <img src="/music-player.png" alt="Abrir reproductor" className="h-full w-full object-contain" style={{ imageRendering: "pixelated" }} />
         </button>
       )}
