@@ -8,6 +8,8 @@ function getLoginErrors(values) {
   return errors;
 }
 
+// Define the Login component
+
 function Login() {
   const [values, setValues] = useState({ identifier: '', password: '' });
   const [touched, setTouched] = useState({ identifier: false, password: false });
