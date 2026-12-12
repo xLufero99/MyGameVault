@@ -117,7 +117,9 @@ function FloatingMusicPlayer() {
         </div>
       )}
       <div className="flex items-center gap-0.5 border-2 border-vault-primary bg-vault-bg p-0.5 shadow-[3px_3px_0_#000]">
-        <button type="button" aria-label={isPlaying ? "Pausar música" : "Reproducir música"} className="grid h-8 w-8 place-items-center border border-vault-secondary bg-vault-card font-pixel text-sm text-vault-secondary transition hover:bg-vault-secondary hover:text-vault-bg" onClick={togglePlayback}>{isPlaying ? "Ⅱ" : "♫"}</button>
+        <button type="button" aria-label={isPlaying ? "Pausar música" : "Reproducir música"} className="grid h-10 w-10 place-items-center border border-vault-secondary bg-vault-card transition hover:brightness-125" onClick={togglePlayback}>
+          <img src="/music-player.png" alt="" className="h-9 w-9 object-contain" style={{ imageRendering: "pixelated" }} />
+        </button>
         <button type="button" aria-label={isMuted ? "Activar sonido" : "Silenciar música"} className="grid h-8 w-6 place-items-center border border-vault-primary bg-vault-card font-mono text-xs text-vault-primary hover:bg-vault-primary hover:text-vault-bg" onClick={() => setIsMuted((current) => !current)}>{isMuted ? "×" : "♪"}</button>
         <button type="button" aria-label="Mostrar controles de música" className="absolute -right-2 -top-2 grid h-4 w-4 place-items-center border border-vault-primary bg-vault-bg font-mono text-[10px] text-vault-primary hover:bg-vault-primary hover:text-vault-bg" onClick={() => setIsOpen((current) => !current)}>{isOpen ? "−" : "+"}</button>
       </div>
