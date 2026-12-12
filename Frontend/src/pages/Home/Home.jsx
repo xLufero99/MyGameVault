@@ -1,8 +1,10 @@
 import { Link } from 'react-router';
-import { games, topRanked, recentGames } from '../../data/games.js';
+import { useEffect, useState } from 'react';
+import { games } from '../../data/games.js';
 import GameCard from '../../components/games/GameCard.jsx';
 import { ScoreBadge, ScoreBar } from '../../components/ui/ScoreBar.jsx';
 import { scoreColor } from '../../utils/score.js';
+import { getDiscoverGames } from '../../services/api.js';
 
 function SectionTitle({ children }) {
   return (
@@ -23,9 +25,30 @@ function formatMembers(n) {
 }
 
 function Home({ isLoggedIn = false }) {
-  const featured = games[11];
-  const gridGames = recentGames.slice(0, 6);
-  const top10 = topRanked.slice(0, 10);
+  const [liveGames, setLiveGames] = useState([]);
+
+  useEffect(() => {
+    getDiscoverGames({ size: 20 })
+      .then((data) => setLiveGames(data.items.map((game) => ({
+        id: game.external_id,
+        title: game.title,
+        cover: game.cover,
+        genre: game.genres,
+        platform: game.platforms,
+        developer: 'RAWG',
+        year: game.year ?? 0,
+        score: game.rating,
+        members: 0,
+        description: 'Descubre información, géneros y plataformas de este videojuego.',
+      }))))
+      .catch(() => setLiveGames([]));
+  }, []);
+
+  const catalogGames = liveGames.length > 0 ? liveGames : games;
+  const featured = catalogGames[0];
+  const gridGames = catalogGames.slice(0, 6);
+  const top10 = [...catalogGames].sort((a, b) => b.score - a.score).slice(0, 10);
+  const topGames = top10;
 
   if (!featured) return null;
 
@@ -111,7 +134,7 @@ function Home({ isLoggedIn = false }) {
             <section className="mb-10">
               <SectionTitle>MEJOR VALORADOS</SectionTitle>
               <div className="space-y-2">
-                {topRanked.slice(0, 5).map((game, index) => (
+                {topGames.slice(0, 5).map((game, index) => (
                   <Link
                     key={game.id}
                     to={`/games/${game.id}`}
