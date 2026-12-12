@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
     allowed_origins: str = "http://localhost:5173"
+    rawg_api_key: str | None = None
+    rawg_api_url: str = "https://api.rawg.io/api"
 
     @property
     def database_url(self) -> str:
