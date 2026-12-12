@@ -47,14 +47,14 @@ body {
 .font-mono-custom { font-family: 'Space Mono', monospace; }
 
 .music-marquee { mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent); }
-.music-marquee-track { display: inline-flex; width: max-content; color: var(--px-text); font-family: 'Space Mono', monospace; font-size: 0.48rem; letter-spacing: 0.04em; animation: music-marquee 9s linear infinite; }
+.music-marquee-track { display: inline-flex; width: max-content; color: var(--px-text); font-family: 'Space Mono', monospace; font-size: 0.4rem; line-height: 1; letter-spacing: 0.03em; animation: music-marquee 9s linear infinite; }
 .music-marquee-track span { padding-right: 2rem; }
 .music-marquee-paused { animation-play-state: paused; opacity: 0.65; }
-.music-control { background: transparent; border: 0; color: var(--px-primary); cursor: pointer; font-size: 0.55rem; filter: drop-shadow(0 0 5px rgba(224,64,251,0.7)); transition: transform .12s ease, color .15s ease; }
+.music-control { background: transparent; border: 0; color: var(--px-primary); cursor: pointer; font-size: 0.48rem; line-height: 1; filter: drop-shadow(0 0 5px rgba(224,64,251,0.7)); transition: transform .12s ease, color .15s ease; }
 .music-control:hover { color: #f5d0fe; transform: scale(1.12); }
-.music-play-control { color: #fff; font-size: 1.25rem; filter: drop-shadow(0 0 5px rgba(255,255,255,.85)); }
+.music-play-control { color: #fff; font-size: 1rem; filter: drop-shadow(0 0 5px rgba(255,255,255,.85)); }
 .music-play-control:hover { color: #fff; }
-.music-volume { appearance: none; width: 85%; height: 2px; outline: none; box-shadow: 0 0 5px rgba(224,64,251,.45); }
+.music-volume { appearance: none; width: 78%; height: 2px; outline: none; box-shadow: 0 0 5px rgba(224,64,251,.45); }
 .music-volume::-webkit-slider-thumb { appearance: none; width: 8px; height: 8px; border-radius: 50%; background: white; border: 1.5px solid var(--px-primary); box-shadow: 0 0 6px var(--px-primary); }
 .music-volume::-moz-range-thumb { width: 8px; height: 8px; border-radius: 50%; background: white; border: 1.5px solid var(--px-primary); box-shadow: 0 0 6px var(--px-primary); }
 @keyframes music-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
