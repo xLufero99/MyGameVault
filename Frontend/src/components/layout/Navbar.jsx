@@ -9,7 +9,7 @@ const NAV_ITEMS = [
   { label: 'PERFIL', path: '/profile' },
 ];
 
-export default function Navbar({ isLoggedIn, onLogout }) {
+export default function Navbar({ isLoggedIn, isAuthLoading, user, onLogout }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -27,6 +27,20 @@ export default function Navbar({ isLoggedIn, onLogout }) {
 
   const closeMenu = () => setIsMenuOpen(false);
   const toggleMenu = () => setIsMenuOpen((open) => !open);
+
+  function handleLogout() {
+    closeMenu();
+    try {
+      const result = onLogout?.();
+      if (result && typeof result.catch === "function") result.catch(() => {});
+    } catch {
+      return;
+    }
+  }
+
+  const username = typeof user?.username === "string" && user.username.trim() ? user.username : "";
+  const displayUsername = username.length > 30 ? `${username.slice(0, 30)}...` : username;
+  const avatarInitial = username ? username.charAt(0).toUpperCase() : "";
 
   const navLinkClass = ({ isActive }) =>
     `px-3 py-1.5 text-xs font-medium transition-all duration-150 border border-transparent font-mono-custom tracking-wider flex items-center
@@ -73,27 +87,34 @@ export default function Navbar({ isLoggedIn, onLogout }) {
         </nav>
 
         {/* Right side */}
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          <div className="mr-12">
+        <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
+          <div className="mr-12 hidden md:block">
             <MusicWidget />
           </div>
-          {isLoggedIn ? (
-            <div className="flex items-center gap-2 sm:gap-3">
+          {isAuthLoading ? (
+            <span className="shrink-0 whitespace-nowrap text-[0.65rem] font-mono-custom text-vault-muted sm:text-xs" aria-live="polite">
+              COMPROBANDO...
+            </span>
+          ) : isLoggedIn ? (
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <Link
                 to="/profile"
-                className="flex items-center gap-2 border border-vault-border px-2 sm:px-3 py-1.5 hover:border-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                className="flex min-w-0 items-center gap-2 border border-vault-border px-2 sm:px-3 py-1.5 hover:border-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
                 onClick={closeMenu}
               >
-                <div className="w-6 h-6 flex items-center justify-center text-xs font-bold bg-vault-primary text-vault-bg font-mono-custom">
-                  C
+                <div className="w-6 h-6 flex shrink-0 items-center justify-center text-xs font-bold bg-vault-primary text-vault-bg font-mono-custom">
+                  {avatarInitial || "?"}
                 </div>
-                <span className="text-xs hidden sm:block text-vault-text font-mono-custom">
-                  CyberSamurai_77
+                <span
+                  className="hidden min-w-0 max-w-[8rem] truncate text-xs text-vault-text font-mono-custom sm:block lg:max-w-[12rem]"
+                  title={username}
+                >
+                  {displayUsername}
                 </span>
               </Link>
               <button
-                onClick={() => { closeMenu(); onLogout(); }}
-                className="text-xs px-2 py-1.5 border border-vault-border hover:border-vault-red hover:text-vault-red transition-colors font-mono-custom text-vault-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                onClick={handleLogout}
+                className="shrink-0 text-xs px-2 py-1.5 border border-vault-border hover:border-vault-red hover:text-vault-red transition-colors font-mono-custom text-vault-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
               >
                 SALIR
               </button>

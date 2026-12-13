@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, Navigate } from "react-router";
 import AppLayout from "../components/layout/AppLayout";
 import Home from "../pages/Home/Home";
 import Games from "../pages/Games/Games"; // Este será nuestro "Search/Explorar"
@@ -20,6 +20,7 @@ const router = createBrowserRouter([
       { path: "profile", element: <Profile /> },
       { path: "login", element: <Login /> },
       { path: "register", element: <Register /> },
+      { path: "registro", element: <Navigate to="/register" replace /> },
     ],
   },
 ]);

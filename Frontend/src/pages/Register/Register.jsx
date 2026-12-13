@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { registerUser } from "../../services/auth";
 
 const USERNAME_MIN = 3;
 const USERNAME_MAX = 30;
@@ -12,31 +13,32 @@ function getRegisterErrors(values) {
   const username = values.username.trim();
   const email = values.email.trim();
 
-  if (!username) errors.username = 'Escribe un nombre de usuario.';
+  if (!username) errors.username = "Escribe un nombre de usuario.";
   else if (username.length < USERNAME_MIN || username.length > USERNAME_MAX) {
     errors.username = `El nombre de usuario debe tener entre ${USERNAME_MIN} y ${USERNAME_MAX} caracteres.`;
   }
 
-  if (!email) errors.email = 'Escribe tu correo electrónico.';
-  else if (!EMAIL_PATTERN.test(email)) errors.email = 'Escribe un correo electrónico válido.';
+  if (!email) errors.email = "Escribe tu correo electrónico.";
+  else if (!EMAIL_PATTERN.test(email)) errors.email = "Escribe un correo electrónico válido.";
 
-  if (!values.password) errors.password = 'Escribe una contraseña.';
+  if (!values.password) errors.password = "Escribe una contraseña.";
   else if (values.password.length < PASSWORD_MIN || values.password.length > PASSWORD_MAX) {
     errors.password = `La contraseña debe tener entre ${PASSWORD_MIN} y ${PASSWORD_MAX} caracteres.`;
   }
 
-  if (!values.confirmPassword) errors.confirmPassword = 'Confirma tu contraseña.';
-  else if (values.password !== values.confirmPassword) errors.confirmPassword = 'Las contraseñas no coinciden.';
+  if (!values.confirmPassword) errors.confirmPassword = "Confirma tu contraseña.";
+  else if (values.password !== values.confirmPassword) errors.confirmPassword = "Las contraseñas no coinciden.";
 
   return errors;
 }
 
 function Register() {
+  const navigate = useNavigate();
   const [values, setValues] = useState({
-    username: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
+    username: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
   });
   const [touched, setTouched] = useState({
     username: false,
@@ -46,15 +48,48 @@ function Register() {
   });
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [statusMessage, setStatusMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const usernameRef = useRef(null);
+  const emailRef = useRef(null);
+  const passwordRef = useRef(null);
+  const confirmPasswordRef = useRef(null);
+  const isSubmittingRef = useRef(false);
+  const pendingFocusRef = useRef("");
+  const focusTimerRef = useRef(null);
 
-  const errors = getRegisterErrors(values);
-  const showError = (name) => (touched[name] || submitAttempted) ? errors[name] : '';
+  const localErrors = getRegisterErrors(values);
+  const mergedError = (name) => fieldErrors[name] || ((touched[name] || submitAttempted) ? localErrors[name] : "");
+  const usernameError = mergedError("username");
+  const emailError = mergedError("email");
+  const passwordError = mergedError("password");
+  const confirmPasswordError = mergedError("confirmPassword");
+
+  useEffect(() => () => window.clearTimeout(focusTimerRef.current), []);
+
+  function focusPending() {
+    const target = pendingFocusRef.current;
+    if (!target) return;
+    pendingFocusRef.current = "";
+    window.clearTimeout(focusTimerRef.current);
+    focusTimerRef.current = window.setTimeout(() => {
+      focusTimerRef.current = null;
+      const refs = {
+        username: usernameRef,
+        email: emailRef,
+        password: passwordRef,
+        confirmPassword: confirmPasswordRef,
+      };
+      refs[target]?.current?.focus();
+    }, 0);
+  }
 
   function handleChange(event) {
     const { name, value } = event.target;
     setValues((current) => ({ ...current, [name]: value }));
-    setStatusMessage('');
+    setFormError("");
+    setFieldErrors((current) => (current[name] ? { ...current, [name]: "" } : current));
   }
 
   function handleBlur(event) {
@@ -62,14 +97,47 @@ function Register() {
     setTouched((current) => ({ ...current, [name]: true }));
   }
 
-  function handleSubmit(event) {
+  function requestFocus(errors) {
+    if (errors.username) pendingFocusRef.current = "username";
+    else if (errors.email) pendingFocusRef.current = "email";
+    else if (errors.password) pendingFocusRef.current = "password";
+    else if (errors.confirmPassword) pendingFocusRef.current = "confirmPassword";
+  }
+
+  async function handleSubmit(event) {
     event.preventDefault();
+    if (isSubmittingRef.current) return;
     setSubmitAttempted(true);
-    if (Object.keys(errors).length > 0) {
-      setStatusMessage('');
+    setFormError("");
+    setFieldErrors({});
+    if (Object.keys(localErrors).length > 0) {
+      requestFocus(localErrors);
+      focusPending();
       return;
     }
-    setStatusMessage('La integración de autenticación todavía no está disponible.');
+    isSubmittingRef.current = true;
+    setIsSubmitting(true);
+    try {
+      await registerUser({
+        email: values.email.trim(),
+        username: values.username.trim(),
+        password: values.password,
+      });
+      navigate("/login", {
+        replace: true,
+        state: { message: "Cuenta creada correctamente. Inicia sesión para continuar." },
+      });
+    } catch (error) {
+      const nextFieldErrors = error?.fieldErrors && typeof error.fieldErrors === "object" ? error.fieldErrors : {};
+      const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
+      setFieldErrors(nextFieldErrors);
+      setFormError(hasFieldErrors ? "" : (error?.message || "No se pudo crear la cuenta. Inténtalo de nuevo."));
+      if (hasFieldErrors) requestFocus(nextFieldErrors);
+    } finally {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
+      focusPending();
+    }
   }
 
   return (
@@ -103,7 +171,7 @@ function Register() {
                 VAULT
               </h1>
               <p className="mt-3 font-mono-custom text-xs sm:text-[0.8rem] leading-relaxed text-vault-muted">
-                Crea tu cuenta para guardar y organizar tu colección cuando el backend esté conectado.
+                Crea tu cuenta para guardar y organizar tu colección.
               </p>
             </div>
 
@@ -125,6 +193,7 @@ function Register() {
                   NOMBRE DE USUARIO
                 </label>
                 <input
+                  ref={usernameRef}
                   id="register-username"
                   name="username"
                   type="text"
@@ -132,16 +201,17 @@ function Register() {
                   value={values.username}
                   onChange={handleChange}
                   onBlur={handleBlur}
-                  aria-invalid={showError('username') ? 'true' : 'false'}
-                  aria-describedby={showError('username') ? 'register-username-error' : undefined}
+                  aria-invalid={usernameError ? "true" : "false"}
+                  aria-describedby={usernameError ? "register-username-error" : undefined}
                   className="w-full min-h-11 border border-vault-border bg-vault-card2 px-3 py-3 font-mono-custom text-base text-vault-text outline-none transition-colors placeholder:text-vault-muted/70 focus:border-vault-primary"
                   placeholder="Tu nombre de usuario"
                   minLength={USERNAME_MIN}
                   maxLength={USERNAME_MAX}
+                  disabled={isSubmitting}
                 />
-                {showError('username') && (
+                {usernameError && (
                   <p id="register-username-error" className="mt-2 font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-red">
-                    {showError('username')}
+                    {usernameError}
                   </p>
                 )}
               </div>
@@ -151,6 +221,7 @@ function Register() {
                   CORREO ELECTRÓNICO
                 </label>
                 <input
+                  ref={emailRef}
                   id="register-email"
                   name="email"
                   type="email"
@@ -158,15 +229,16 @@ function Register() {
                   value={values.email}
                   onChange={handleChange}
                   onBlur={handleBlur}
-                  aria-invalid={showError('email') ? 'true' : 'false'}
-                  aria-describedby={showError('email') ? 'register-email-error' : undefined}
+                  aria-invalid={emailError ? "true" : "false"}
+                  aria-describedby={emailError ? "register-email-error" : undefined}
                   className="w-full min-h-11 border border-vault-border bg-vault-card2 px-3 py-3 font-mono-custom text-base text-vault-text outline-none transition-colors placeholder:text-vault-muted/70 focus:border-vault-primary"
                   placeholder="correo@ejemplo.com"
                   maxLength={254}
+                  disabled={isSubmitting}
                 />
-                {showError('email') && (
+                {emailError && (
                   <p id="register-email-error" className="mt-2 font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-red">
-                    {showError('email')}
+                    {emailError}
                   </p>
                 )}
               </div>
@@ -179,32 +251,35 @@ function Register() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((current) => !current)}
-                    className="font-mono-custom text-[0.68rem] sm:text-xs text-vault-cyan hover:text-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                    className="font-mono-custom text-[0.68rem] sm:text-xs text-vault-cyan hover:text-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary disabled:opacity-60"
                     aria-pressed={showPassword}
                     aria-controls="register-password register-confirm-password"
-                    aria-label={showPassword ? 'Ocultar contraseñas' : 'Mostrar contraseñas'}
+                    aria-label={showPassword ? "Ocultar contraseñas" : "Mostrar contraseñas"}
+                    disabled={isSubmitting}
                   >
-                    {showPassword ? 'OCULTAR' : 'MOSTRAR'}
+                    {showPassword ? "OCULTAR" : "MOSTRAR"}
                   </button>
                 </div>
                 <input
+                  ref={passwordRef}
                   id="register-password"
                   name="password"
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
                   value={values.password}
                   onChange={handleChange}
                   onBlur={handleBlur}
-                  aria-invalid={showError('password') ? 'true' : 'false'}
-                  aria-describedby={showError('password') ? 'register-password-error' : 'register-password-help'}
+                  aria-invalid={passwordError ? "true" : "false"}
+                  aria-describedby={passwordError ? "register-password-error" : "register-password-help"}
                   className="w-full min-h-11 border border-vault-border bg-vault-card2 px-3 py-3 font-mono-custom text-base text-vault-text outline-none transition-colors placeholder:text-vault-muted/70 focus:border-vault-primary"
                   placeholder="Mínimo 8 caracteres"
                   minLength={PASSWORD_MIN}
                   maxLength={PASSWORD_MAX}
+                  disabled={isSubmitting}
                 />
-                {showError('password') ? (
+                {passwordError ? (
                   <p id="register-password-error" className="mt-2 font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-red">
-                    {showError('password')}
+                    {passwordError}
                   </p>
                 ) : (
                   <p id="register-password-help" className="mt-2 font-mono-custom text-[0.68rem] sm:text-xs leading-relaxed text-vault-muted">
@@ -218,23 +293,25 @@ function Register() {
                   CONFIRMAR CONTRASEÑA
                 </label>
                 <input
+                  ref={confirmPasswordRef}
                   id="register-confirm-password"
                   name="confirmPassword"
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
                   value={values.confirmPassword}
                   onChange={handleChange}
                   onBlur={handleBlur}
-                  aria-invalid={showError('confirmPassword') ? 'true' : 'false'}
-                  aria-describedby={showError('confirmPassword') ? 'register-confirm-password-error' : undefined}
+                  aria-invalid={confirmPasswordError ? "true" : "false"}
+                  aria-describedby={confirmPasswordError ? "register-confirm-password-error" : undefined}
                   className="w-full min-h-11 border border-vault-border bg-vault-card2 px-3 py-3 font-mono-custom text-base text-vault-text outline-none transition-colors placeholder:text-vault-muted/70 focus:border-vault-primary"
                   placeholder="Repite tu contraseña"
                   minLength={PASSWORD_MIN}
                   maxLength={PASSWORD_MAX}
+                  disabled={isSubmitting}
                 />
-                {showError('confirmPassword') && (
+                {confirmPasswordError && (
                   <p id="register-confirm-password-error" className="mt-2 font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-red">
-                    {showError('confirmPassword')}
+                    {confirmPasswordError}
                   </p>
                 )}
               </div>
@@ -242,23 +319,25 @@ function Register() {
               <div className="pt-2">
                 <button
                   type="submit"
-                  className="w-full min-h-12 border border-vault-primary bg-vault-primary px-4 py-3 font-mono-custom text-sm sm:text-[0.95rem] tracking-[0.08em] text-vault-bg transition-all hover:bg-vault-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-cyan"
+                  disabled={isSubmitting}
+                  aria-busy={isSubmitting}
+                  className="w-full min-h-12 border border-vault-primary bg-vault-primary px-4 py-3 font-mono-custom text-sm sm:text-[0.95rem] tracking-[0.08em] text-vault-bg transition-all hover:bg-vault-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-cyan disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  CREAR CUENTA
+                  {isSubmitting ? "CREANDO CUENTA..." : "CREAR CUENTA"}
                 </button>
               </div>
             </form>
 
             <div className="mt-5 min-h-6" aria-live="polite">
-              {statusMessage && (
-                <p className="font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-yellow">
-                  {statusMessage}
+              {formError && (
+                <p className="font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-red">
+                  {formError}
                 </p>
               )}
             </div>
 
             <p className="mt-4 font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-muted">
-              ¿Ya tienes cuenta?{' '}
+              ¿Ya tienes cuenta?{" "}
               <Link to="/login" className="text-vault-cyan hover:text-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary">
                 Iniciar sesión
               </Link>
@@ -276,7 +355,7 @@ function Register() {
         </div>
 
         <p className="mt-4 text-center font-pixel text-[0.45rem] sm:text-[0.52rem] tracking-[0.08em] text-vault-muted/60">
-          REGISTRO PENDIENTE DE BACKEND
+          REGISTRO SEGURO
         </p>
       </div>
     </div>

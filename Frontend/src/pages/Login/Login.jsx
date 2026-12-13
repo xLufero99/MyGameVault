@@ -1,30 +1,73 @@
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+import { useAuth } from "../../hooks/useAuth";
+
+const IDENTIFIER_MIN = 3;
+const IDENTIFIER_MAX = 255;
+const PASSWORD_MIN = 8;
+const PASSWORD_MAX = 128;
 
 function getLoginErrors(values) {
   const errors = {};
-  if (!values.identifier.trim()) errors.identifier = 'Escribe tu usuario o correo.';
-  if (!values.password) errors.password = 'Escribe tu contraseña.';
+  const identifier = values.identifier.trim();
+  if (!identifier) errors.identifier = "Escribe tu usuario o correo.";
+  else if (identifier.length < IDENTIFIER_MIN || identifier.length > IDENTIFIER_MAX) {
+    errors.identifier = `El usuario o correo debe tener entre ${IDENTIFIER_MIN} y ${IDENTIFIER_MAX} caracteres.`;
+  }
+  if (!values.password) errors.password = "Escribe tu contraseña.";
+  else if (values.password.length < PASSWORD_MIN || values.password.length > PASSWORD_MAX) {
+    errors.password = `La contraseña debe tener entre ${PASSWORD_MIN} y ${PASSWORD_MAX} caracteres.`;
+  }
   return errors;
 }
 
-// Define the Login component
-
 function Login() {
-  const [values, setValues] = useState({ identifier: '', password: '' });
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { login } = useAuth();
+  const [values, setValues] = useState({ identifier: "", password: "" });
   const [touched, setTouched] = useState({ identifier: false, password: false });
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [statusMessage, setStatusMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [successMessage, setSuccessMessage] = useState(() =>
+    typeof location.state?.message === "string" ? location.state.message : "",
+  );
+  const identifierRef = useRef(null);
+  const passwordRef = useRef(null);
+  const isSubmittingRef = useRef(false);
+  const pendingFocusRef = useRef("");
+  const focusTimerRef = useRef(null);
 
-  const errors = getLoginErrors(values);
-  const identifierError = (touched.identifier || submitAttempted) ? errors.identifier : '';
-  const passwordError = (touched.password || submitAttempted) ? errors.password : '';
+  const localErrors = getLoginErrors(values);
+  const identifierError = fieldErrors.identifier || ((touched.identifier || submitAttempted) ? localErrors.identifier : "");
+  const passwordError = fieldErrors.password || ((touched.password || submitAttempted) ? localErrors.password : "");
+
+  useEffect(() => () => window.clearTimeout(focusTimerRef.current), []);
+
+  function requestFocus(target) {
+    pendingFocusRef.current = target;
+  }
+
+  function focusPending() {
+    const target = pendingFocusRef.current;
+    if (!target) return;
+    pendingFocusRef.current = "";
+    window.clearTimeout(focusTimerRef.current);
+    focusTimerRef.current = window.setTimeout(() => {
+      focusTimerRef.current = null;
+      const targetRef = target === "identifier" ? identifierRef : passwordRef;
+      targetRef.current?.focus();
+    }, 0);
+  }
 
   function handleChange(event) {
     const { name, value } = event.target;
     setValues((current) => ({ ...current, [name]: value }));
-    setStatusMessage('');
+    setFormError("");
+    setFieldErrors((current) => (current[name] ? { ...current, [name]: "" } : current));
   }
 
   function handleBlur(event) {
@@ -32,14 +75,36 @@ function Login() {
     setTouched((current) => ({ ...current, [name]: true }));
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    if (isSubmittingRef.current) return;
     setSubmitAttempted(true);
-    if (Object.keys(errors).length > 0) {
-      setStatusMessage('');
+    setFormError("");
+    setSuccessMessage("");
+    setFieldErrors({});
+    if (Object.keys(localErrors).length > 0) {
+      if (localErrors.identifier) requestFocus("identifier");
+      else if (localErrors.password) requestFocus("password");
+      focusPending();
       return;
     }
-    setStatusMessage('La integración de autenticación todavía no está disponible.');
+    isSubmittingRef.current = true;
+    setIsSubmitting(true);
+    try {
+      await login({ identifier: values.identifier.trim(), password: values.password });
+      navigate("/games", { replace: true });
+    } catch (error) {
+      const nextFieldErrors = error?.fieldErrors && typeof error.fieldErrors === "object" ? error.fieldErrors : {};
+      const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
+      setFieldErrors(nextFieldErrors);
+      setFormError(hasFieldErrors ? "" : (error?.message || "No se pudo iniciar sesión. Inténtalo de nuevo."));
+      if (nextFieldErrors.identifier) requestFocus("identifier");
+      else if (nextFieldErrors.password) requestFocus("password");
+    } finally {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
+      focusPending();
+    }
   }
 
   return (
@@ -73,7 +138,7 @@ function Login() {
                 VAULT
               </h1>
               <p className="mt-3 font-mono-custom text-xs sm:text-[0.8rem] leading-relaxed text-vault-muted">
-                Accede para gestionar tu colección cuando la autenticación esté disponible.
+                Accede para gestionar tu colección.
               </p>
             </div>
 
@@ -95,6 +160,7 @@ function Login() {
                   USUARIO O CORREO
                 </label>
                 <input
+                  ref={identifierRef}
                   id="login-identifier"
                   name="identifier"
                   type="text"
@@ -102,11 +168,12 @@ function Login() {
                   value={values.identifier}
                   onChange={handleChange}
                   onBlur={handleBlur}
-                  aria-invalid={identifierError ? 'true' : 'false'}
-                  aria-describedby={identifierError ? 'login-identifier-error' : undefined}
+                  aria-invalid={identifierError ? "true" : "false"}
+                  aria-describedby={identifierError ? "login-identifier-error" : undefined}
                   className="w-full min-h-11 border border-vault-border bg-vault-card2 px-3 py-3 font-mono-custom text-base text-vault-text outline-none transition-colors placeholder:text-vault-muted/70 focus:border-vault-primary"
                   placeholder="tu_usuario o correo@ejemplo.com"
-                  maxLength={254}
+                  maxLength={IDENTIFIER_MAX}
+                  disabled={isSubmitting}
                 />
                 {identifierError && (
                   <p id="login-identifier-error" className="mt-2 font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-red">
@@ -123,26 +190,30 @@ function Login() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((current) => !current)}
-                    className="font-mono-custom text-[0.68rem] sm:text-xs text-vault-cyan hover:text-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                    className="font-mono-custom text-[0.68rem] sm:text-xs text-vault-cyan hover:text-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary disabled:opacity-60"
                     aria-pressed={showPassword}
                     aria-controls="login-password"
-                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                    disabled={isSubmitting}
                   >
-                    {showPassword ? 'OCULTAR' : 'MOSTRAR'}
+                    {showPassword ? "OCULTAR" : "MOSTRAR"}
                   </button>
                 </div>
                 <input
+                  ref={passwordRef}
                   id="login-password"
                   name="password"
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   value={values.password}
                   onChange={handleChange}
                   onBlur={handleBlur}
-                  aria-invalid={passwordError ? 'true' : 'false'}
-                  aria-describedby={passwordError ? 'login-password-error' : undefined}
+                  aria-invalid={passwordError ? "true" : "false"}
+                  aria-describedby={passwordError ? "login-password-error" : undefined}
                   className="w-full min-h-11 border border-vault-border bg-vault-card2 px-3 py-3 font-mono-custom text-base text-vault-text outline-none transition-colors placeholder:text-vault-muted/70 focus:border-vault-primary"
                   placeholder="Tu contraseña"
+                  maxLength={PASSWORD_MAX}
+                  disabled={isSubmitting}
                 />
                 {passwordError && (
                   <p id="login-password-error" className="mt-2 font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-red">
@@ -154,23 +225,30 @@ function Login() {
               <div className="pt-2">
                 <button
                   type="submit"
-                  className="w-full min-h-12 border border-vault-primary bg-vault-primary px-4 py-3 font-mono-custom text-sm sm:text-[0.95rem] tracking-[0.08em] text-vault-bg transition-all hover:bg-vault-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-cyan"
+                  disabled={isSubmitting}
+                  aria-busy={isSubmitting}
+                  className="w-full min-h-12 border border-vault-primary bg-vault-primary px-4 py-3 font-mono-custom text-sm sm:text-[0.95rem] tracking-[0.08em] text-vault-bg transition-all hover:bg-vault-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-cyan disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  ENTRAR
+                  {isSubmitting ? "ENTRANDO..." : "ENTRAR"}
                 </button>
               </div>
             </form>
 
             <div className="mt-5 min-h-6" aria-live="polite">
-              {statusMessage && (
-                <p className="font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-yellow">
-                  {statusMessage}
+              {formError && (
+                <p className="font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-red">
+                  {formError}
+                </p>
+              )}
+              {!formError && successMessage && (
+                <p className="font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-green">
+                  {successMessage}
                 </p>
               )}
             </div>
 
             <p className="mt-4 font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-muted">
-              ¿No tienes cuenta?{' '}
+              ¿No tienes cuenta?{" "}
               <Link to="/register" className="text-vault-cyan hover:text-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary">
                 Crear cuenta
               </Link>
@@ -188,14 +266,11 @@ function Login() {
         </div>
 
         <p className="mt-4 text-center font-pixel text-[0.45rem] sm:text-[0.52rem] tracking-[0.08em] text-vault-muted/60">
-          ACCESO SEGURO PENDIENTE DE BACKEND
+          ACCESO SEGURO
         </p>
       </div>
     </div>
   );
 }
-
-
-// Export the Login component as the default export of this module
 
 export default Login;
