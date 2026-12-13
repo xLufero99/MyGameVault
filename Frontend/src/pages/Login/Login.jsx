@@ -30,6 +30,7 @@ function Login() {
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loginCelebration, setLoginCelebration] = useState(false);
   const [formError, setFormError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [successMessage, setSuccessMessage] = useState(() =>
@@ -40,12 +41,16 @@ function Login() {
   const isSubmittingRef = useRef(false);
   const pendingFocusRef = useRef("");
   const focusTimerRef = useRef(null);
+  const celebrationTimerRef = useRef(null);
 
   const localErrors = getLoginErrors(values);
   const identifierError = fieldErrors.identifier || ((touched.identifier || submitAttempted) ? localErrors.identifier : "");
   const passwordError = fieldErrors.password || ((touched.password || submitAttempted) ? localErrors.password : "");
 
-  useEffect(() => () => window.clearTimeout(focusTimerRef.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(focusTimerRef.current);
+    window.clearTimeout(celebrationTimerRef.current);
+  }, []);
 
   function requestFocus(target) {
     pendingFocusRef.current = target;
@@ -92,7 +97,10 @@ function Login() {
     setIsSubmitting(true);
     try {
       await login({ identifier: values.identifier.trim(), password: values.password });
-      navigate("/games", { replace: true });
+      setLoginCelebration(true);
+      celebrationTimerRef.current = window.setTimeout(() => {
+        navigate("/games", { replace: true });
+      }, 900);
     } catch (error) {
       const nextFieldErrors = error?.fieldErrors && typeof error.fieldErrors === "object" ? error.fieldErrors : {};
       const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
@@ -222,12 +230,23 @@ function Login() {
                 )}
               </div>
 
-              <div className="pt-2">
+              <div className={`relative pt-16 ${loginCelebration ? "login-celebration" : ""}`}>
+                {loginCelebration && (
+                  <>
+                    <img
+                      src="/login-character.png"
+                      alt=""
+                      aria-hidden="true"
+                      className="login-character"
+                    />
+                    <span className="login-coin" aria-hidden="true">●</span>
+                  </>
+                )}
                 <button
                   type="submit"
                   disabled={isSubmitting}
                   aria-busy={isSubmitting}
-                  className="w-full min-h-12 border border-vault-primary bg-vault-primary px-4 py-3 font-mono-custom text-sm sm:text-[0.95rem] tracking-[0.08em] text-vault-bg transition-all hover:bg-vault-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-cyan disabled:cursor-not-allowed disabled:opacity-70"
+                  className={`w-full min-h-12 border border-vault-primary bg-vault-primary px-4 py-3 font-mono-custom text-sm sm:text-[0.95rem] tracking-[0.08em] text-vault-bg transition-all hover:bg-vault-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-cyan disabled:cursor-not-allowed disabled:opacity-70 ${loginCelebration ? "login-button-hit" : ""}`}
                 >
                   {isSubmitting ? "ENTRANDO..." : "ENTRAR"}
                 </button>
