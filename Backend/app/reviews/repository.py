@@ -8,6 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.reviews.models import Review
+from app.ratings.models import Rating
+from app.users.models import User
 
 
 class ReviewRepository:
@@ -25,13 +27,15 @@ class ReviewRepository:
         statement = select(Review).where(Review.user_id == user_id, Review.game_id == game_id)
         return self._session.scalar(statement)
 
-    def list_for_game(self, game_id: uuid.UUID) -> list[Review]:
+    def list_for_game(self, game_id: uuid.UUID) -> list[dict]:
         statement = (
-            select(Review)
+            select(Review, User.username, Rating.value)
+            .join(User, User.id == Review.user_id)
+            .outerjoin(Rating, (Rating.user_id == Review.user_id) & (Rating.game_id == Review.game_id))
             .where(Review.game_id == game_id, Review.deleted_at.is_(None))
             .order_by(Review.created_at.desc())
         )
-        return list(self._session.scalars(statement))
+        return [{**review.__dict__, "username": username, "rating": rating} for review, username, rating in self._session.execute(statement).all()]
 
     def add(self, review: Review) -> Review:
         self._session.add(review)

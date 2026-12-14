@@ -72,7 +72,7 @@ export default function LiveGameDetails() {
           </div>
         </form>
         {error && <p className="mb-4 text-sm text-vault-red">{error}</p>}
-        {reviews.length === 0 ? <p className="text-sm text-vault-muted">Aún no hay reseñas de la comunidad.</p> : reviews.map((review) => <article key={review.id} className="mb-3 border border-vault-border bg-vault-card p-4 text-sm text-vault-text">{review.content}</article>)}
+        {reviews.length === 0 ? <p className="text-sm text-vault-muted">Aún no hay reseñas de la comunidad.</p> : reviews.map((review) => <article key={review.id} className="mb-3 border border-vault-border bg-vault-card p-4 text-sm text-vault-text"><div className="mb-2 flex items-center justify-between gap-3"><strong className="text-vault-primary">@{review.username}</strong><span className="font-mono-custom text-vault-cyan">{review.rating ?? "—"}/10</span></div>{review.content && <p>{review.content}</p>}</article>)}
       </section>
     </div>
   );
