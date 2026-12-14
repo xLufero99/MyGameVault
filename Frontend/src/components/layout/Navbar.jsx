@@ -2,11 +2,16 @@ import { useEffect, useState } from "react";
 import { NavLink, Link } from "react-router";
 import MusicWidget from './MusicWidget';
 
-const NAV_ITEMS = [
-  { label: 'INICIO', path: '/' },
+const GUEST_NAV_ITEMS = [
+  { label: 'INICIO', path: '/home' },
+  { label: 'EXPLORAR', path: '/games' },
+];
+
+const AUTH_NAV_ITEMS = [
+  { label: 'INICIO', path: '/home' },
   { label: 'EXPLORAR', path: '/games' },
   { label: 'MIS LISTAS', path: '/vault' },
-  { label: 'PERFIL', path: '/profile' },
+  { label: 'MI PERFIL', path: '/profile' },
 ];
 
 export default function Navbar({ isLoggedIn, isAuthLoading, user, onLogout }) {
@@ -41,6 +46,8 @@ export default function Navbar({ isLoggedIn, isAuthLoading, user, onLogout }) {
   const username = typeof user?.username === "string" && user.username.trim() ? user.username : "";
   const displayUsername = username.length > 30 ? `${username.slice(0, 30)}...` : username;
   const avatarInitial = username ? username.charAt(0).toUpperCase() : "";
+  const navItems = isLoggedIn ? AUTH_NAV_ITEMS : GUEST_NAV_ITEMS;
+  const visibleNavItems = isAuthLoading ? [] : navItems;
 
   const navLinkClass = ({ isActive }) =>
     `px-3 py-1.5 text-xs font-medium transition-all duration-150 border border-transparent font-mono-custom tracking-wider flex items-center
@@ -62,7 +69,7 @@ export default function Navbar({ isLoggedIn, isAuthLoading, user, onLogout }) {
           className="flex items-center gap-2 shrink-0 min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
           onClick={closeMenu}
         >
-          <span className="text-vault-primary text-base font-mono-custom" aria-hidden="true">▶</span>
+          <span className="text-vault-primary text-base font-mono-custom" aria-hidden="true">&gt;_</span>
           <span className="glow-primary font-pixel text-vault-primary tracking-widest text-[10px] sm:text-xs truncate">
             MYGAMEVAULT
           </span>
@@ -70,7 +77,7 @@ export default function Navbar({ isLoggedIn, isAuthLoading, user, onLogout }) {
 
         {/* Nav items (desktop) */}
         <nav className="hidden md:flex items-center gap-1 flex-1" aria-label="Navegación principal">
-          {NAV_ITEMS.map((item) => (
+          {visibleNavItems.map((item) => (
             <NavLink
               key={item.label}
               to={item.path}
@@ -78,7 +85,7 @@ export default function Navbar({ isLoggedIn, isAuthLoading, user, onLogout }) {
             >
               {({ isActive }) => (
                 <>
-                  {isActive && <span className="mr-1.5" aria-hidden="true">▶</span>}
+                  {isActive && <span className="mr-1.5" aria-hidden="true">&gt;</span>}
                   {item.label}
                 </>
               )}
@@ -122,10 +129,10 @@ export default function Navbar({ isLoggedIn, isAuthLoading, user, onLogout }) {
           ) : (
             <Link
               to="/login"
-              className="flex translate-y-[4px] items-center gap-2 px-3 sm:px-4 py-2 border text-xs font-medium transition-all duration-200 hover:shadow-primary border-vault-primary text-vault-primary font-mono-custom tracking-wider focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+              className="inline-flex shrink-0 translate-y-[4px] items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 border text-[0.68rem] sm:text-xs font-medium transition-all duration-200 hover:shadow-primary border-vault-primary text-vault-primary font-mono-custom tracking-wider focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
               onClick={closeMenu}
             >
-              LOGIN <span aria-hidden="true">▶</span>
+              LOGIN <span aria-hidden="true" className="hidden sm:inline">&gt;</span>
             </Link>
           )}
 
@@ -163,7 +170,7 @@ export default function Navbar({ isLoggedIn, isAuthLoading, user, onLogout }) {
         aria-label="Navegación móvil"
       >
         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-col gap-1">
-          {NAV_ITEMS.map((item) => (
+          {visibleNavItems.map((item) => (
             <NavLink
               key={item.label}
               to={item.path}
@@ -172,7 +179,7 @@ export default function Navbar({ isLoggedIn, isAuthLoading, user, onLogout }) {
             >
               {({ isActive }) => (
                 <>
-                  {isActive && <span className="mr-1.5" aria-hidden="true">▶</span>}
+                  {isActive && <span className="mr-1.5" aria-hidden="true">&gt;</span>}
                   {item.label}
                 </>
               )}

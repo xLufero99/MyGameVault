@@ -1,5 +1,6 @@
+﻿import { getStoredAccessToken as getStoredAccessTokenValue, clearStoredAccessToken as clearStoredAccessTokenValue, storeAccessToken as storeAccessTokenValue, getStoredAuthSession, storeAuthSession, isSessionExpired, getJwtExpirationMs, computeAccessTokenExpiresAtMs } from "./authStorage";
+
 const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
-const ACCESS_TOKEN_KEY = "access_token";
 const DEFAULT_TIMEOUT_MS = 15000;
 
 export class AuthApiError extends Error {
@@ -242,18 +243,13 @@ export async function getCurrentUser(token) {
   return validateUserRead(payload);
 }
 
-export function getStoredAccessToken() {
-  try {
-    return localStorage.getItem(ACCESS_TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function storeAccessToken(token) {
-  localStorage.setItem(ACCESS_TOKEN_KEY, token);
-}
-
-export function clearStoredAccessToken() {
-  localStorage.removeItem(ACCESS_TOKEN_KEY);
-}
+export {
+  getStoredAccessTokenValue as getStoredAccessToken,
+  clearStoredAccessTokenValue as clearStoredAccessToken,
+  storeAccessTokenValue as storeAccessToken,
+  getStoredAuthSession,
+  storeAuthSession,
+  isSessionExpired,
+  getJwtExpirationMs,
+  computeAccessTokenExpiresAtMs,
+};

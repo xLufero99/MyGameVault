@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { registerUser } from "../../services/auth";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
+import { getLocationFrom } from "../../utils/authNavigation";
 
 const USERNAME_MIN = 3;
 const USERNAME_MAX = 30;
@@ -36,7 +36,9 @@ function getRegisterErrors(values) {
 
 function Register() {
   const navigate = useNavigate();
-  const { establishSession } = useAuth();
+  const location = useLocation();
+  const { register } = useAuth();
+  const fromLocation = getLocationFrom(location.state?.from);
   const [values, setValues] = useState({
     username: "",
     email: "",
@@ -128,12 +130,11 @@ function Register() {
       chestCloseAudio.play().catch(() => {});
     }
     try {
-      const data = await registerUser({
+      await register({
         email: values.email.trim(),
         username: values.username.trim(),
         password: values.password,
       });
-      establishSession(data);
       setIsChestClosed(true);
       if (chestCloseAudio) {
         chestCloseAudio.muted = false;
@@ -141,8 +142,12 @@ function Register() {
         chestCloseAudio.play().catch(() => {});
       }
       window.setTimeout(() => {
-        navigate("/games", {
+        navigate("/login", {
           replace: true,
+          state: {
+            message: "Cuenta creada. Inicia sesi?n para continuar.",
+            ...(fromLocation ? { from: fromLocation } : {}),
+          },
         });
       }, 1000);
     } catch (error) {
@@ -367,7 +372,7 @@ function Register() {
 
             <p className="mt-4 font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-muted">
               ¿Ya tienes cuenta?{" "}
-              <Link to="/login" className="text-vault-cyan hover:text-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary">
+              <Link to="/login" state={fromLocation ? { from: fromLocation } : undefined} className="text-vault-cyan hover:text-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary">
                 Iniciar sesión
               </Link>
             </p>

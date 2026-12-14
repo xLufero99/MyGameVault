@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
+import { getLocationFrom, sanitizeReturnTo } from "../../utils/authNavigation";
 
 const IDENTIFIER_MIN = 3;
 const IDENTIFIER_MAX = 255;
@@ -37,6 +38,8 @@ function Login() {
   const [successMessage, setSuccessMessage] = useState(() =>
     typeof location.state?.message === "string" ? location.state.message : "",
   );
+  const fromLocation = getLocationFrom(location.state?.from);
+  const returnTo = sanitizeReturnTo(fromLocation || location.state?.from);
   const identifierRef = useRef(null);
   const passwordRef = useRef(null);
   const isSubmittingRef = useRef(false);
@@ -104,7 +107,7 @@ function Login() {
       await login({ identifier: values.identifier.trim(), password: values.password });
       setIsChestOpen(true);
       if (pendingAudio) pendingAudio.muted = false;
-      window.setTimeout(() => navigate("/games", { replace: true }), 1000);
+      window.setTimeout(() => navigate(returnTo, { replace: true }), 1000);
     } catch (error) {
       if (pendingAudio) {
         pendingAudio.pause();
@@ -272,7 +275,7 @@ function Login() {
 
             <p className="mt-4 font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-muted">
               ¿No tienes cuenta?{" "}
-              <Link to="/register" className="text-vault-cyan hover:text-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary">
+              <Link to="/register" state={fromLocation ? { from: fromLocation } : undefined} className="text-vault-cyan hover:text-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary">
                 Crear cuenta
               </Link>
             </p>

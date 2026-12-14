@@ -1,10 +1,11 @@
-import { createBrowserRouter, Navigate } from "react-router";
+﻿import { createBrowserRouter, Navigate } from "react-router";
 import AppLayout from "../components/layout/AppLayout";
+import ProtectedRoute from "../components/auth/ProtectedRoute";
+import Landing from "../pages/Landing/Landing";
 import Home from "../pages/Home/Home";
-import Games from "../pages/Games/Games"; // Este será nuestro "Search/Explorar"
-import GameDetails from "../pages/GameDetails/GameDetails";
+import Games from "../pages/Games/Games";
 import LiveGameDetails from "../pages/GameDetails/LiveGameDetails";
-import MyVault from "../pages/MyVault/MyVault"; // Este será nuestro "Mis Listas"
+import MyVault from "../pages/MyVault/MyVault";
 import Profile from "../pages/Profile/Profile";
 import Login from "../pages/Login/Login";
 import Register from "../pages/Register/Register";
@@ -15,15 +16,23 @@ const router = createBrowserRouter([
     path: "/",
     element: <AppLayout />,
     children: [
-      { index: true, element: <Home /> },
-      { path: "games", element: <Games /> }, // Explorar
+      { index: true, element: <Landing /> },
+      { path: "home", element: <Home /> },
+      { path: "games", element: <Games /> },
       { path: "games/:id", element: <LiveGameDetails /> },
-      { path: "vault", element: <MyVault /> }, // Mis Listas
-      { path: "profile", element: <Profile /> },
       { path: "login", element: <Login /> },
       { path: "register", element: <Register /> },
-      { path: "admin", element: <Admin /> },
       { path: "registro", element: <Navigate to="/register" replace /> },
+      { path: "admin", element: <Admin /> },
+      {
+        element: <ProtectedRoute />,
+        children: [
+          { path: "vault", element: <MyVault /> },
+          { path: "lista", element: <MyVault /> },
+          { path: "profile", element: <Profile /> },
+          { path: "perfil", element: <Profile /> },
+        ],
+      },
     ],
   },
 ]);

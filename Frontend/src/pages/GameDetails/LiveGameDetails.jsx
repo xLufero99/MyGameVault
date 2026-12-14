@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+﻿import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
+import { getLocationFrom } from "../../utils/authNavigation";
 import { createReview, getDiscoverGame, getReviews } from "../../services/api";
 
 export default function LiveGameDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { isAuthenticated } = useAuth();
   const [game, setGame] = useState(null);
   const [reviews, setReviews] = useState([]);
@@ -22,7 +24,7 @@ export default function LiveGameDetails() {
 
   async function submitReview(event) {
     event.preventDefault();
-    if (!isAuthenticated) return navigate("/login", { state: { from: `/games/${id}` } });
+    if (!isAuthenticated) return navigate("/login", { state: { from: getLocationFrom(location) } });
     setSending(true); setError("");
     try {
       const created = await createReview({ externalId: id, content });
