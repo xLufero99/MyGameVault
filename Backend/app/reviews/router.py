@@ -10,7 +10,7 @@ from app.core.dependencies import require_user
 from app.games.models import Game
 from app.reviews.models import Review
 from app.reviews.repository import ReviewRepository
-from app.reviews.schemas import ReviewCreate, ReviewRead, ReviewUpdate
+from app.reviews.schemas import ReviewCreate, ReviewPublicRead, ReviewRead, ReviewUpdate
 from app.reviews.schemas import ReviewRatingCreate
 from app.reviews.service import ReviewService, create_review
 from app.users.models import User
@@ -21,8 +21,8 @@ from app.ratings.repository import RatingRepository
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
 
-@router.get("/external/{external_id}", response_model=list[ReviewRead])
-def list_reviews_by_external_id(external_id: int, session: Session = Depends(get_db)) -> list[Review]:
+@router.get("/external/{external_id}", response_model=list[ReviewPublicRead])
+def list_reviews_by_external_id(external_id: int, session: Session = Depends(get_db)) -> list[dict]:
     game = session.query(Game).filter(Game.external_id == str(external_id)).first()
     if game is None:
         return []
@@ -62,8 +62,8 @@ def add_review_with_rating(
     }
 
 
-@router.get("/games/{game_id}", response_model=list[ReviewRead])
-def list_reviews(game_id: uuid.UUID, session: Session = Depends(get_db)) -> list[Review]:
+@router.get("/games/{game_id}", response_model=list[ReviewPublicRead])
+def list_reviews(game_id: uuid.UUID, session: Session = Depends(get_db)) -> list[dict]:
     if session.get(Game, game_id) is None:
         raise HTTPException(status_code=404, detail="Juego no encontrado")
     return ReviewRepository(session).list_for_game(game_id)

@@ -23,6 +23,17 @@ class ReviewRead(ReviewBase):
     deleted_at: datetime | None = None
 
 
+class ReviewPublicRead(BaseModel):
+    id: uuid.UUID
+    user_id: uuid.UUID
+    username: str
+    game_id: uuid.UUID
+    rating: int | None = None
+    content: str
+    created_at: datetime
+    updated_at: datetime
+
+
 class ReviewCreate(BaseModel):
     game_id: uuid.UUID | None = None
     external_id: int | None = None
