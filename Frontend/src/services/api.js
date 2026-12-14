@@ -1,4 +1,5 @@
 // src/services/api.js
+import { getStoredAccessToken } from "./auth.js";
 
 const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
@@ -41,4 +42,15 @@ export async function getDiscoverGames({ search = "", page = 1, size = 40, genre
     throw new Error(error.detail ?? `Error HTTP: ${response.status}`);
   }
   return response.json();
+}
+
+export async function importRawgGame(externalId) {
+  if (!API_URL) throw new Error("VITE_API_URL no está definida");
+  const response = await fetch(`${API_URL}/api/admin/games/import/${encodeURIComponent(externalId)}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${getStoredAccessToken()}` },
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+  return payload;
 }
