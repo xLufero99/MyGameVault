@@ -97,15 +97,23 @@ function Login() {
     }
     isSubmittingRef.current = true;
     setIsSubmitting(true);
+    const pendingAudio = chestAudioRef.current;
+    if (pendingAudio) {
+      pendingAudio.currentTime = 0;
+      pendingAudio.muted = true;
+      pendingAudio.play().catch(() => {});
+    }
     try {
       await login({ identifier: values.identifier.trim(), password: values.password });
       setIsChestOpen(true);
-      if (chestAudioRef.current) {
-        chestAudioRef.current.currentTime = 0;
-        chestAudioRef.current.play().catch(() => {});
-      }
+      if (pendingAudio) pendingAudio.muted = false;
       navigationTimerRef.current = window.setTimeout(() => navigate("/games", { replace: true }), 1000);
     } catch (error) {
+      if (pendingAudio) {
+        pendingAudio.pause();
+        pendingAudio.currentTime = 0;
+        pendingAudio.muted = false;
+      }
       const nextFieldErrors = error?.fieldErrors && typeof error.fieldErrors === "object" ? error.fieldErrors : {};
       const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
       setFieldErrors(nextFieldErrors);
