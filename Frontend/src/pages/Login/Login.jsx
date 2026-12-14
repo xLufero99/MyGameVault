@@ -245,7 +245,7 @@ function Login() {
                   disabled={isSubmitting}
                   aria-busy={isSubmitting}
                   aria-label={isChestOpen ? "Cofre abierto" : "Entrar"}
-                  className="login-chest-button mx-auto block w-full max-w-[16rem] border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-vault-primary disabled:cursor-not-allowed disabled:opacity-70"
+                  className="login-chest-button mx-auto block w-full max-w-[12rem] md:max-w-[14rem] border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-vault-primary disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   <img
                     src={isChestOpen ? "/abierto.png" : "/cerrado.png"}
