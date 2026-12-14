@@ -54,3 +54,29 @@ export async function importRawgGame(externalId) {
   if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
   return payload;
 }
+
+export async function getDiscoverGame(gameId) {
+  if (!API_URL) throw new Error("VITE_API_URL no está definida");
+  const response = await fetch(`${API_URL}/api/games/discover/${encodeURIComponent(gameId)}`);
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+  return payload;
+}
+
+export async function createReview({ externalId, content }) {
+  const response = await fetch(`${API_URL}/api/reviews`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getStoredAccessToken()}` },
+    body: JSON.stringify({ external_id: Number(externalId), content }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+  return payload;
+}
+
+export async function getReviews(gameId) {
+  const response = await fetch(`${API_URL}/api/reviews/games/${encodeURIComponent(gameId)}`);
+  const payload = await response.json().catch(() => ([]));
+  if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+  return payload;
+}
