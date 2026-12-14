@@ -2,7 +2,8 @@
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
 import { getLocationFrom } from "../../utils/authNavigation";
-import { createReview, getDiscoverGame, getReviews } from "../../services/api";
+import { createReviewWithRating, getDiscoverGame, getReviews, getReviewsByExternalId } from "../../services/api";
+import { ScoreBadge } from "../../components/ui/ScoreBar";
 
 export default function LiveGameDetails() {
   const { id } = useParams();
@@ -12,13 +13,17 @@ export default function LiveGameDetails() {
   const [game, setGame] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [content, setContent] = useState("");
+  const [rating, setRating] = useState(0);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
     let active = true;
-    getDiscoverGame(id).then((data) => active && setGame(data)).catch((e) => active && setError(e.message)).finally(() => active && setLoading(false));
+    Promise.all([getDiscoverGame(id), getReviewsByExternalId(id)])
+      .then(([data, existingReviews]) => { if (active) { setGame(data); setReviews(existingReviews); } })
+      .catch((e) => active && setError(e.message))
+      .finally(() => active && setLoading(false));
     return () => { active = false; };
   }, [id]);
 
@@ -26,9 +31,10 @@ export default function LiveGameDetails() {
     event.preventDefault();
     if (!isAuthenticated) return navigate("/login", { state: { from: getLocationFrom(location) } });
     setSending(true); setError("");
+    if (!rating) { setError("Selecciona una puntuación del 1 al 10."); setSending(false); return; }
     try {
-      const created = await createReview({ externalId: id, content });
-      setContent("");
+      const created = await createReviewWithRating({ externalId: id, rating, content });
+      setContent(""); setRating(0);
       setReviews(await getReviews(created.game_id));
     } catch (e) { setError(e.message); }
     finally { setSending(false); }
@@ -58,12 +64,18 @@ export default function LiveGameDetails() {
       </div>
       <section className="mt-10 max-w-3xl">
         <h2 className="mb-4 font-pixel text-vault-primary">RESEÑAS MYGAMEVAULT</h2>
-        <form onSubmit={submitReview} className="mb-6 flex gap-3">
-          <textarea value={content} onChange={(e) => setContent(e.target.value)} required maxLength={5000} placeholder={isAuthenticated ? "Escribe tu reseña..." : "Inicia sesión para reseñar"} className="min-h-24 flex-1 border border-vault-border bg-vault-card p-3 text-sm text-vault-text" />
-          <button disabled={sending} className="self-end border border-vault-primary bg-vault-primary px-4 py-3 font-mono-custom text-xs text-vault-bg">{sending ? "GUARDANDO" : "PUBLICAR"}</button>
+        <form onSubmit={submitReview} className="mb-6 space-y-3">
+          <div className="flex flex-wrap items-center gap-2 font-mono-custom text-xs text-vault-muted">
+            <span>MI VALORACIÓN:</span>
+            {[1,2,3,4,5,6,7,8,9,10].map((value) => <button key={value} type="button" onClick={() => setRating(value)} aria-pressed={rating === value} className={`border px-2 py-1 ${rating === value ? "border-vault-primary bg-vault-primary text-vault-bg" : "border-vault-border text-vault-muted"}`}>{value}</button>)}
+          </div>
+          <div className="flex gap-3">
+            <textarea value={content} onChange={(e) => setContent(e.target.value)} maxLength={5000} placeholder={isAuthenticated ? "Escribe tu reseña... (opcional)" : "Inicia sesión para reseñar"} className="min-h-24 flex-1 border border-vault-border bg-vault-card p-3 text-sm text-vault-text" />
+            <button disabled={sending} className="self-end border border-vault-primary bg-vault-primary px-4 py-3 font-mono-custom text-xs text-vault-bg">{sending ? "GUARDANDO" : "PUBLICAR"}</button>
+          </div>
         </form>
         {error && <p className="mb-4 text-sm text-vault-red">{error}</p>}
-        {reviews.length === 0 ? <p className="text-sm text-vault-muted">Aún no hay reseñas de la comunidad.</p> : reviews.map((review) => <article key={review.id} className="mb-3 border border-vault-border bg-vault-card p-4 text-sm text-vault-text">{review.content}</article>)}
+        {reviews.length === 0 ? <p className="text-sm text-vault-muted">Aún no hay reseñas de la comunidad.</p> : reviews.map((review) => <article key={review.id} className="mb-3 border border-vault-border bg-vault-card p-4 text-sm text-vault-text"><div className="mb-2 flex items-center justify-between gap-3"><strong className="text-vault-primary">@{review.username}</strong><ScoreBadge score={review.rating} size="xs" /></div>{review.content && <p>{review.content}</p>}</article>)}
       </section>
     </div>
   );
