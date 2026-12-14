@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
-import { createReviewWithRating, getDiscoverGame, getReviews } from "../../services/api";
+import { createReviewWithRating, getDiscoverGame, getReviews, getReviewsByExternalId } from "../../services/api";
 
 export default function LiveGameDetails() {
   const { id } = useParams();
@@ -17,7 +17,10 @@ export default function LiveGameDetails() {
 
   useEffect(() => {
     let active = true;
-    getDiscoverGame(id).then((data) => active && setGame(data)).catch((e) => active && setError(e.message)).finally(() => active && setLoading(false));
+    Promise.all([getDiscoverGame(id), getReviewsByExternalId(id)])
+      .then(([data, existingReviews]) => { if (active) { setGame(data); setReviews(existingReviews); } })
+      .catch((e) => active && setError(e.message))
+      .finally(() => active && setLoading(false));
     return () => { active = false; };
   }, [id]);
 
