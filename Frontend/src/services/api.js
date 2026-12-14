@@ -74,6 +74,17 @@ export async function createReview({ externalId, content }) {
   return payload;
 }
 
+export async function createRating({ externalId, value }) {
+  const response = await fetch(`${API_URL}/api/ratings`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getStoredAccessToken()}` },
+    body: JSON.stringify({ external_id: Number(externalId), value }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+  return payload;
+}
+
 export async function getReviews(gameId) {
   const response = await fetch(`${API_URL}/api/reviews/games/${encodeURIComponent(gameId)}`);
   const payload = await response.json().catch(() => ([]));
