@@ -131,7 +131,7 @@ export default function Navbar({ isLoggedIn, isAuthLoading, user, onLogout }) {
 
           <button
             type="button"
-            className="md:hidden inline-flex items-center justify-center w-9 h-9 border border-vault-border text-vault-muted hover:text-vault-text hover:border-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+            className="translate-y-[4px] md:translate-y-0 md:hidden inline-flex items-center justify-center w-9 h-9 border border-vault-border text-vault-muted hover:text-vault-text hover:border-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
             aria-label={isMenuOpen ? "Cerrar menú" : "Abrir menú"}
             aria-expanded={isMenuOpen}
             aria-controls="mobile-nav"
