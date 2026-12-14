@@ -63,6 +63,11 @@ def discover_games(
     )
 
 
+@router.get("/discover/{game_id}")
+def discover_game_detail(game_id: int) -> dict:
+    return get_rawg_game(game_id)
+
+
 @router.get("", response_model=GameCatalogResponse)
 def list_games(
     page: int = Query(default=1, ge=1),
