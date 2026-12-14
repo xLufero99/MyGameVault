@@ -92,6 +92,8 @@ Requiere JWT.
 
 ## Catálogo
 
+El catálogo usa un flujo híbrido: RAWG permite descubrir cualquier juego y sus imágenes y rating externo se consultan bajo demanda. Cuando un usuario reseña, puntúa o añade un juego no importado, el backend lo crea en el catálogo interno y conserva su `external_id`.
+
 ### Listar juegos
 
 ```http
@@ -113,6 +115,15 @@ Respuesta:
 ```
 
 Cada juego incluye `platform`, `genres` y `average_rating`.
+
+### Descubrimiento RAWG
+
+```http
+GET /api/games/discover?search=zelda&page=1&size=40&genre=RPG&platform=PC&year=2023
+GET /api/games/discover/{external_id}
+```
+
+El rating externo de RAWG se muestra separado del rating de la comunidad MyGameVault.
 
 ## Perfiles y estadísticas
 
@@ -174,6 +185,8 @@ Crear entrada:
 }
 ```
 
+También puede enviarse `external_id` en lugar de `game_id`; si no existe, el backend importa el juego y usa su UUID interno.
+
 Un usuario no puede añadir dos veces el mismo juego. `end_date` no puede ser anterior a `start_date`.
 
 ## Ratings
@@ -187,6 +200,7 @@ POST /api/ratings
 ```json
 {
   "game_id": "<uuid>",
+  "external_id": 3498,
   "value": 8
 }
 ```
@@ -223,6 +237,7 @@ Crear:
 ```json
 {
   "game_id": "<uuid>",
+  "external_id": 3498,
   "content": "Una reseña de entre 1 y 5000 caracteres."
 }
 ```
@@ -239,6 +254,7 @@ PATCH  /api/admin/games/{game_id}
 DELETE /api/admin/games/{game_id}
 POST   /api/admin/genres
 POST   /api/admin/platforms
+POST   /api/admin/games/import/{external_id}
 ```
 
 Crear juego:
