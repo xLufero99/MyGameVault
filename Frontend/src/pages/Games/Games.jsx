@@ -1,5 +1,4 @@
 ﻿import { Link, useSearchParams } from 'react-router';
-import { games } from '../../data/games.js';
 import GameCard from '../../components/games/GameCard.jsx';
 import { ScoreBadge } from '../../components/ui/ScoreBar.jsx';
 import { useEffect, useState } from 'react';
@@ -22,15 +21,19 @@ function Games() {
   const [games, setGames] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [catalogMeta, setCatalogMeta] = useState({ total: 0, page: 1, pages: 1 });
 
   const query = getParam(searchParams, 'search');
+  const pageParam = Number(getParam(searchParams, 'page') || '1');
+  const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
   useEffect(() => {
     let active = true;
     setLoading(true);
     setLoadError('');
-    getDiscoverGames({ search: query })
+    getDiscoverGames({ search: query, page, size: 20 })
       .then((data) => {
         if (!active) return;
+        setCatalogMeta({ total: data.total ?? 0, page: data.page ?? page, pages: Math.max(1, Math.ceil((data.total ?? 0) / (data.size ?? 20))) });
         setGames(data.items.map((game) => ({
           id: game.external_id,
           title: game.title,
@@ -49,7 +52,7 @@ function Games() {
     return () => {
       active = false;
     };
-  }, [query]);
+  }, [query, page]);
 
   const ALL_GENRES = [...new Set(games.flatMap((game) => game.genre))].sort((a, b) => a.localeCompare(b));
   const ALL_PLATFORMS = [...new Set(games.flatMap((game) => game.platform))].sort((a, b) => a.localeCompare(b));
@@ -132,6 +135,12 @@ function Games() {
 
   function clearFilters() {
     setSearchParams({}, { replace: true });
+  }
+
+  function changePage(nextPage) {
+    const boundedPage = Math.max(1, Math.min(nextPage, catalogMeta.pages));
+    updateParams({ page: boundedPage === 1 ? '' : String(boundedPage) });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   const hasActiveFilters = normalizedQuery !== '' || selectedGenre !== '' || selectedPlatform !== '' || hasYearFilter || minScore > 0 || sortBy !== 'score' || viewMode !== 'grid';
@@ -309,7 +318,7 @@ function Games() {
         <div>
           <div className="flex items-center justify-between mb-5 border-b border-vault-border pb-4 gap-4 flex-wrap">
             <div className="text-sm text-vault-text font-mono-custom" style={{ fontSize: '0.7rem' }}>
-              <span className="text-vault-primary">{results.length}</span> JUEGOS ENCONTRADOS
+              <span className="text-vault-primary">{catalogMeta.total}</span> JUEGOS ENCONTRADOS
             </div>
             <div className="flex items-center gap-3 flex-wrap">
               <div className="flex items-center gap-2">
@@ -414,6 +423,30 @@ function Games() {
                 </button>
               )}
             </div>
+          )}
+
+          {catalogMeta.pages > 1 && (
+            <nav className="mt-8 flex items-center justify-center gap-3 font-mono-custom" aria-label="Paginación del catálogo">
+              <button
+                type="button"
+                onClick={() => changePage(page - 1)}
+                disabled={page <= 1 || loading}
+                className="border border-vault-border px-3 py-2 text-xs text-vault-muted transition-colors hover:border-vault-primary hover:text-vault-primary disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                &lt; ANTERIOR
+              </button>
+              <span className="text-xs text-vault-muted" aria-live="polite">
+                PÁGINA {page} / {catalogMeta.pages}
+              </span>
+              <button
+                type="button"
+                onClick={() => changePage(page + 1)}
+                disabled={page >= catalogMeta.pages || loading}
+                className="border border-vault-border px-3 py-2 text-xs text-vault-muted transition-colors hover:border-vault-primary hover:text-vault-primary disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                SIGUIENTE &gt;
+              </button>
+            </nav>
           )}
         </div>
       </div>
