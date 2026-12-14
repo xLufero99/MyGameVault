@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
-import { createRating, createReview, getDiscoverGame, getReviews } from "../../services/api";
+import { createReviewWithRating, getDiscoverGame, getReviews } from "../../services/api";
 
 export default function LiveGameDetails() {
   const { id } = useParams();
@@ -27,8 +27,7 @@ export default function LiveGameDetails() {
     setSending(true); setError("");
     if (!rating) { setError("Selecciona una puntuación del 1 al 10."); setSending(false); return; }
     try {
-      await createRating({ externalId: id, value: rating });
-      const created = await createReview({ externalId: id, content });
+      const created = await createReviewWithRating({ externalId: id, rating, content });
       setContent(""); setRating(0);
       setReviews(await getReviews(created.game_id));
     } catch (e) { setError(e.message); }
