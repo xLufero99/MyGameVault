@@ -6,6 +6,7 @@ const IDENTIFIER_MIN = 3;
 const IDENTIFIER_MAX = 255;
 const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 128;
+const chestAudio = typeof Audio !== "undefined" ? new Audio("/cofre.m4a") : null;
 
 function getLoginErrors(values) {
   const errors = {};
@@ -41,8 +42,6 @@ function Login() {
   const isSubmittingRef = useRef(false);
   const pendingFocusRef = useRef("");
   const focusTimerRef = useRef(null);
-  const chestAudioRef = useRef(null);
-  const navigationTimerRef = useRef(null);
 
   const localErrors = getLoginErrors(values);
   const identifierError = fieldErrors.identifier || ((touched.identifier || submitAttempted) ? localErrors.identifier : "");
@@ -50,8 +49,6 @@ function Login() {
 
   useEffect(() => () => {
     window.clearTimeout(focusTimerRef.current);
-    window.clearTimeout(navigationTimerRef.current);
-    chestAudioRef.current?.pause();
   }, []);
 
   function requestFocus(target) {
@@ -97,7 +94,7 @@ function Login() {
     }
     isSubmittingRef.current = true;
     setIsSubmitting(true);
-    const pendingAudio = chestAudioRef.current;
+    const pendingAudio = chestAudio;
     if (pendingAudio) {
       pendingAudio.currentTime = 0;
       pendingAudio.muted = true;
@@ -107,7 +104,10 @@ function Login() {
       await login({ identifier: values.identifier.trim(), password: values.password });
       setIsChestOpen(true);
       if (pendingAudio) pendingAudio.muted = false;
-      navigationTimerRef.current = window.setTimeout(() => navigate("/games", { replace: true }), 1000);
+      const durationMs = Number.isFinite(pendingAudio?.duration) && pendingAudio.duration > 0
+        ? pendingAudio.duration * 1000
+        : 2000;
+      window.setTimeout(() => navigate("/games", { replace: true }), durationMs);
     } catch (error) {
       if (pendingAudio) {
         pendingAudio.pause();
@@ -243,7 +243,6 @@ function Login() {
               </div>
 
               <div className="pt-2">
-                <audio ref={chestAudioRef} src="/cofre.m4a" preload="auto" />
                 <button
                   type="submit"
                   disabled={isSubmitting}
