@@ -29,7 +29,7 @@ class ReviewPublicRead(BaseModel):
     username: str
     game_id: uuid.UUID
     rating: int | None = None
-    content: str
+    content: str | None = None
     created_at: datetime
     updated_at: datetime
 
