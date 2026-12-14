@@ -1,6 +1,6 @@
 # Relational Data Model — Video Game Tracking Platform
 
-Hybrid design: the catalog is manually loaded by the Admin (FR-39), with the schema prepared to sync from an external API (RAWG/IGDB) later without redesign (nullable `external_id` field).
+Hybrid design: RAWG is used to discover games and provide live images/external ratings. A game is created in the internal catalog on first community interaction, preserving the `external_id` mapping.
 
 ---
 
@@ -50,7 +50,7 @@ Hybrid design: the catalog is manually loaded by the Admin (FR-39), with the sch
 | developer | varchar(255) | NULL | |
 | platform_id | UUID | FK → platforms.id, NOT NULL | |
 | external_id | varchar(100) | NULL, UNIQUE | id in RAWG/IGDB, for future sync (Phase 2) |
-| created_by | UUID | FK → users.id, NOT NULL | admin who added it — BR-16 |
+| created_by | UUID | FK → users.id, NOT NULL | user/admin that caused the import |
 | created_at | timestamp | NOT NULL, DEFAULT now() | |
 
 **Composite constraint:** `UNIQUE (title, year, platform_id)` — BR-14
@@ -130,7 +130,7 @@ For the expected MVP size, option 1 (computed on the fly with an index on `game_
 ## Open items to resolve before writing migrations
 
 - **BR-05**: are a deleted user's reviews/ratings cascade-deleted or anonymized? Modeled above with `deleted_at` (soft delete) on `users`, which allows anonymizing instead of deleting — but the exact display policy for `users.deleted_at IS NOT NULL` still needs to be decided.
-- If the external API is integrated later, `external_id` is already in place to map the synced record without touching the rest of the schema.
+- External images and external ratings are not duplicated in the MVP; RAWG supplies them at read time.
 
 ---
 

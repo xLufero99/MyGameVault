@@ -6,6 +6,8 @@
 
 **Goal:** a MyAnimeList/Backloggd-style platform for video games: catalog, personal progress tracking, ratings/reviews, and discovery.
 
+**Catalog architecture:** RAWG is used for discovery, images and external ratings. MyGameVault stores a game internally when a user first interacts with it, then uses the internal UUID for reviews, ratings and lists. External and community ratings remain separate.
+
 **Out of scope (v1):** multiplayer/chat, store integrations (Steam/PSN), a custom achievements system, monetization, premium/semi-admin roles.
 
 **Actors:** Guest, Registered user, Admin. (Dev staff and the external game API are technical/secondary actors, documented separately, outside this file.)
@@ -201,4 +203,4 @@
 - The `role` field should be modeled as an extensible enum (not a boolean), to support future roles (premium, semi-admin) without redesigning the schema.
 - Read endpoints (FR-01 to FR-07) are public; write endpoints require authentication via middleware (JWT).
 - FR-07 implies the user profile endpoint always returns 200, but with empty content fields if the profile is private and the requester is not the owner.
-- Pending decision: source of the game catalog (fully manual entry via FR-39, or sync from an external API such as RAWG/IGDB with later admin curation). This affects the "add game" form design.
+- Catalog decision: discover from RAWG and import on first interaction. Admins can also import games manually from `/admin`; imported records retain `external_id` for live RAWG data.
