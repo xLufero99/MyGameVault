@@ -104,10 +104,7 @@ function Login() {
       await login({ identifier: values.identifier.trim(), password: values.password });
       setIsChestOpen(true);
       if (pendingAudio) pendingAudio.muted = false;
-      const durationMs = Number.isFinite(pendingAudio?.duration) && pendingAudio.duration > 0
-        ? pendingAudio.duration * 1000
-        : 2000;
-      window.setTimeout(() => navigate("/games", { replace: true }), durationMs);
+      window.setTimeout(() => navigate("/games", { replace: true }), 1000);
     } catch (error) {
       if (pendingAudio) {
         pendingAudio.pause();
