@@ -7,6 +7,7 @@ import MyVault from "../pages/MyVault/MyVault"; // Este será nuestro "Mis Lista
 import Profile from "../pages/Profile/Profile";
 import Login from "../pages/Login/Login";
 import Register from "../pages/Register/Register";
+import Admin from "../pages/Admin/Admin";
 
 const router = createBrowserRouter([
   {
@@ -20,6 +21,7 @@ const router = createBrowserRouter([
       { path: "profile", element: <Profile /> },
       { path: "login", element: <Login /> },
       { path: "register", element: <Register /> },
+      { path: "admin", element: <Admin /> },
       { path: "registro", element: <Navigate to="/register" replace /> },
     ],
   },
