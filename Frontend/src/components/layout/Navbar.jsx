@@ -122,7 +122,7 @@ export default function Navbar({ isLoggedIn, isAuthLoading, user, onLogout }) {
           ) : (
             <Link
               to="/login"
-              className="flex translate-y-[2px] items-center gap-2 px-3 sm:px-4 py-2 border text-xs font-medium transition-all duration-200 hover:shadow-primary border-vault-primary text-vault-primary font-mono-custom tracking-wider focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+              className="flex translate-y-[4px] items-center gap-2 px-3 sm:px-4 py-2 border text-xs font-medium transition-all duration-200 hover:shadow-primary border-vault-primary text-vault-primary font-mono-custom tracking-wider focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
               onClick={closeMenu}
             >
               LOGIN <span aria-hidden="true">▶</span>
