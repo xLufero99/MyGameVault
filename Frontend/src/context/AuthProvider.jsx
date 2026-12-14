@@ -67,6 +67,18 @@ export function AuthProvider({ children }) {
     };
   }, [initialToken]);
 
+  const establishSession = useCallback((data) => {
+    try {
+      storeAccessToken(data.access_token);
+    } catch {
+      throw authErrorWithCode("No se pudo guardar la sesión en este navegador.", "STORAGE_ERROR");
+    }
+    setUser(data.user);
+    setIsAuthLoading(false);
+    isRestoringRef.current = false;
+    return data.user;
+  }, []);
+
   const login = useCallback(async ({ identifier, password }) => {
     if (isRestoringRef.current) {
       throw authErrorWithCode(
@@ -98,17 +110,8 @@ export function AuthProvider({ children }) {
       );
     }
 
-    try {
-      storeAccessToken(data.access_token);
-    } catch {
-      throw authErrorWithCode("No se pudo guardar la sesión en este navegador.", "STORAGE_ERROR");
-    }
-
-    setUser(data.user);
-    setIsAuthLoading(false);
-    isRestoringRef.current = false;
-    return data.user;
-  }, []);
+    return establishSession(data);
+  }, [establishSession]);
 
   const logout = useCallback(() => {
     try {
@@ -135,6 +138,7 @@ export function AuthProvider({ children }) {
       isAuthLoading,
       authError,
       login,
+      establishSession,
       logout,
       dismissAuthError,
     }),

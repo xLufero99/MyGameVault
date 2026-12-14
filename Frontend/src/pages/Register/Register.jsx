@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { registerUser } from "../../services/auth";
+import { useAuth } from "../../hooks/useAuth";
 
 const USERNAME_MIN = 3;
 const USERNAME_MAX = 30;
@@ -35,6 +36,7 @@ function getRegisterErrors(values) {
 
 function Register() {
   const navigate = useNavigate();
+  const { establishSession } = useAuth();
   const [values, setValues] = useState({
     username: "",
     email: "",
@@ -126,11 +128,12 @@ function Register() {
       chestCloseAudio.play().catch(() => {});
     }
     try {
-      await registerUser({
+      const data = await registerUser({
         email: values.email.trim(),
         username: values.username.trim(),
         password: values.password,
       });
+      establishSession(data);
       setIsChestClosed(true);
       if (chestCloseAudio) {
         chestCloseAudio.muted = false;
@@ -138,9 +141,8 @@ function Register() {
         chestCloseAudio.play().catch(() => {});
       }
       window.setTimeout(() => {
-        navigate("/login", {
+        navigate("/games", {
           replace: true,
-          state: { message: "Cuenta creada correctamente. Inicia sesión para continuar." },
         });
       }, 1000);
     } catch (error) {
