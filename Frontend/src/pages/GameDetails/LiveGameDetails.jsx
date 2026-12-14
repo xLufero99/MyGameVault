@@ -64,7 +64,7 @@ export default function LiveGameDetails() {
             {[1,2,3,4,5,6,7,8,9,10].map((value) => <button key={value} type="button" onClick={() => setRating(value)} aria-pressed={rating === value} className={`border px-2 py-1 ${rating === value ? "border-vault-primary bg-vault-primary text-vault-bg" : "border-vault-border text-vault-muted"}`}>{value}</button>)}
           </div>
           <div className="flex gap-3">
-            <textarea value={content} onChange={(e) => setContent(e.target.value)} required maxLength={5000} placeholder={isAuthenticated ? "Escribe tu reseña..." : "Inicia sesión para reseñar"} className="min-h-24 flex-1 border border-vault-border bg-vault-card p-3 text-sm text-vault-text" />
+            <textarea value={content} onChange={(e) => setContent(e.target.value)} maxLength={5000} placeholder={isAuthenticated ? "Escribe tu reseña... (opcional)" : "Inicia sesión para reseñar"} className="min-h-24 flex-1 border border-vault-border bg-vault-card p-3 text-sm text-vault-text" />
             <button disabled={sending} className="self-end border border-vault-primary bg-vault-primary px-4 py-3 font-mono-custom text-xs text-vault-bg">{sending ? "GUARDANDO" : "PUBLICAR"}</button>
           </div>
         </form>
