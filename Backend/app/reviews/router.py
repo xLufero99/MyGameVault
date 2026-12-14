@@ -13,6 +13,7 @@ from app.reviews.repository import ReviewRepository
 from app.reviews.schemas import ReviewCreate, ReviewRead, ReviewUpdate
 from app.reviews.service import ReviewService, create_review
 from app.users.models import User
+from app.games.service import ensure_game_from_rawg
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
@@ -30,7 +31,8 @@ def add_review(
     user: User = Depends(require_user),
     session: Session = Depends(get_db),
 ) -> Review:
-    return create_review(session, user.id, payload.game_id, payload.content)
+    game_id = payload.game_id or ensure_game_from_rawg(session, payload.external_id, user.id).id
+    return create_review(session, user.id, game_id, payload.content)
 
 
 @router.patch("/{review_id}", response_model=ReviewRead)
