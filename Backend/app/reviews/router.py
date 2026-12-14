@@ -21,6 +21,14 @@ from app.ratings.repository import RatingRepository
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
 
+@router.get("/external/{external_id}", response_model=list[ReviewRead])
+def list_reviews_by_external_id(external_id: int, session: Session = Depends(get_db)) -> list[Review]:
+    game = session.query(Game).filter(Game.external_id == str(external_id)).first()
+    if game is None:
+        return []
+    return ReviewRepository(session).list_for_game(game.id)
+
+
 @router.post("/with-rating", response_model=dict, status_code=status.HTTP_201_CREATED)
 def add_review_with_rating(
     payload: ReviewRatingCreate,

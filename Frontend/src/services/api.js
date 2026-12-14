@@ -102,3 +102,10 @@ export async function getReviews(gameId) {
   if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
   return payload;
 }
+
+export async function getReviewsByExternalId(externalId) {
+  const response = await fetch(`${API_URL}/api/reviews/external/${encodeURIComponent(externalId)}`);
+  const payload = await response.json().catch(() => ([]));
+  if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+  return payload;
+}
