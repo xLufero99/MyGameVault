@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.dependencies import require_admin
 from app.games.models import Game, Genre, Platform
-from app.games.rawg import search_rawg_games
+from app.games.rawg import get_rawg_game, search_rawg_games
 from app.games.repository import GameRepository
 from app.games.schemas import (
     ExternalGameRead,
@@ -124,6 +124,7 @@ def create_game(
         created_by=admin.id,
         genres=_get_genres_or_404(repository, payload.genre_ids),
     )
+
     try:
         repository.add(game)
         repository.commit()
@@ -131,6 +132,56 @@ def create_game(
     except IntegrityError as exc:
         repository.rollback()
         raise HTTPException(status_code=409, detail="El juego ya existe") from exc
+
+
+@admin_router.post("/games/import/{external_id}", response_model=GameRead, status_code=status.HTTP_201_CREATED)
+def import_rawg_game(
+    external_id: int,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> Game:
+    repository = GameRepository(session)
+    existing = session.query(Game).filter(Game.external_id == str(external_id)).first()
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="El juego ya fue importado")
+
+    rawg_game = get_rawg_game(external_id)
+    platforms = rawg_game.get("platforms") or []
+    platform_name = next(
+        (item.get("platform", {}).get("name") for item in platforms if item.get("platform")),
+        "Unknown",
+    )
+    platform = session.query(Platform).filter(Platform.name == platform_name).first()
+    if platform is None:
+        platform = repository.add(Platform(name=platform_name))
+
+    genres = []
+    for item in rawg_game.get("genres") or []:
+        name = item.get("name")
+        if not name:
+            continue
+        genre = session.query(Genre).filter(Genre.name == name).first()
+        if genre is None:
+            genre = repository.add(Genre(name=name))
+        genres.append(genre)
+    if not genres:
+        raise HTTPException(status_code=422, detail="El juego no tiene géneros importables")
+
+    released = rawg_game.get("released")
+    game = Game(
+        title=rawg_game.get("name", "Sin título"),
+        year=int(released[:4]) if released and released[:4].isdigit() else 2000,
+        synopsis=rawg_game.get("description_raw"),
+        developer=(rawg_game.get("developers") or [{}])[0].get("name"),
+        platform_id=platform.id,
+        external_id=str(external_id),
+        created_by=admin.id,
+        platform=platform,
+        genres=genres,
+    )
+    repository.add(game)
+    repository.commit()
+    return game
 
 
 @admin_router.patch("/games/{game_id}", response_model=GameRead)
