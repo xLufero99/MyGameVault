@@ -1,0 +1,68 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { useAuth } from "../../hooks/useAuth";
+import { createReview, getDiscoverGame, getReviews } from "../../services/api";
+
+export default function LiveGameDetails() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const [game, setGame] = useState(null);
+  const [reviews, setReviews] = useState([]);
+  const [content, setContent] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getDiscoverGame(id).then((data) => active && setGame(data)).catch((e) => active && setError(e.message)).finally(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [id]);
+
+  async function submitReview(event) {
+    event.preventDefault();
+    if (!isAuthenticated) return navigate("/login", { state: { from: `/games/${id}` } });
+    setSending(true); setError("");
+    try {
+      const created = await createReview({ externalId: id, content });
+      setContent("");
+      setReviews(await getReviews(created.game_id));
+    } catch (e) { setError(e.message); }
+    finally { setSending(false); }
+  }
+
+  if (loading) return <div className="p-10 text-center font-mono-custom text-vault-muted">CARGANDO JUEGO...</div>;
+  if (!game) return <div className="p-10 text-center font-mono-custom text-vault-red">{error || "Juego no encontrado"}</div>;
+  const genres = (game.genres || []).map((item) => item.name);
+  const platforms = (game.platforms || []).map((item) => item.platform?.name).filter(Boolean);
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10">
+      <Link to="/games" className="font-mono-custom text-xs text-vault-muted hover:text-vault-primary">&lt; VOLVER AL CATÁLOGO</Link>
+      <div className="mt-6 grid gap-8 md:grid-cols-[260px_1fr]">
+        <img src={game.background_image} alt={`Portada de ${game.name}`} className="aspect-[3/4] w-full object-cover border border-vault-border" />
+        <div>
+          <h1 className="text-3xl font-bold text-vault-text">{game.name}</h1>
+          <p className="mt-3 text-vault-muted">{game.description_raw || "Sin descripción disponible."}</p>
+          <div className="mt-5 flex flex-wrap gap-2 text-xs font-mono-custom">
+            {[...genres, ...platforms].map((item) => <span key={item} className="border border-vault-border px-2 py-1 text-vault-muted">{item}</span>)}
+          </div>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            <div className="border border-vault-cyan bg-vault-card p-4"><p className="text-xs text-vault-cyan">VALORACIÓN GENERAL · RAWG</p><strong className="text-2xl text-vault-text">{game.rating || "—"}/5</strong><p className="text-xs text-vault-muted">{game.ratings_count || 0} votos externos</p></div>
+            <div className="border border-vault-primary bg-vault-card p-4"><p className="text-xs text-vault-primary">COMUNIDAD MYGAMEVAULT</p><strong className="text-2xl text-vault-text">AÚN SIN VALORACIONES</strong><p className="text-xs text-vault-muted">Sé la primera persona en reseñarlo.</p></div>
+          </div>
+        </div>
+      </div>
+      <section className="mt-10 max-w-3xl">
+        <h2 className="mb-4 font-pixel text-vault-primary">RESEÑAS MYGAMEVAULT</h2>
+        <form onSubmit={submitReview} className="mb-6 flex gap-3">
+          <textarea value={content} onChange={(e) => setContent(e.target.value)} required maxLength={5000} placeholder={isAuthenticated ? "Escribe tu reseña..." : "Inicia sesión para reseñar"} className="min-h-24 flex-1 border border-vault-border bg-vault-card p-3 text-sm text-vault-text" />
+          <button disabled={sending} className="self-end border border-vault-primary bg-vault-primary px-4 py-3 font-mono-custom text-xs text-vault-bg">{sending ? "GUARDANDO" : "PUBLICAR"}</button>
+        </form>
+        {error && <p className="mb-4 text-sm text-vault-red">{error}</p>}
+        {reviews.length === 0 ? <p className="text-sm text-vault-muted">Aún no hay reseñas de la comunidad.</p> : reviews.map((review) => <article key={review.id} className="mb-3 border border-vault-border bg-vault-card p-4 text-sm text-vault-text">{review.content}</article>)}
+      </section>
+    </div>
+  );
+}
