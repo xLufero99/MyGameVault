@@ -30,6 +30,7 @@ function Login() {
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isChestOpen, setIsChestOpen] = useState(false);
   const [formError, setFormError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [successMessage, setSuccessMessage] = useState(() =>
@@ -40,12 +41,18 @@ function Login() {
   const isSubmittingRef = useRef(false);
   const pendingFocusRef = useRef("");
   const focusTimerRef = useRef(null);
+  const chestAudioRef = useRef(null);
+  const navigationTimerRef = useRef(null);
 
   const localErrors = getLoginErrors(values);
   const identifierError = fieldErrors.identifier || ((touched.identifier || submitAttempted) ? localErrors.identifier : "");
   const passwordError = fieldErrors.password || ((touched.password || submitAttempted) ? localErrors.password : "");
 
-  useEffect(() => () => window.clearTimeout(focusTimerRef.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(focusTimerRef.current);
+    window.clearTimeout(navigationTimerRef.current);
+    chestAudioRef.current?.pause();
+  }, []);
 
   function requestFocus(target) {
     pendingFocusRef.current = target;
@@ -92,7 +99,12 @@ function Login() {
     setIsSubmitting(true);
     try {
       await login({ identifier: values.identifier.trim(), password: values.password });
-      navigate("/games", { replace: true });
+      setIsChestOpen(true);
+      if (chestAudioRef.current) {
+        chestAudioRef.current.currentTime = 0;
+        chestAudioRef.current.play().catch(() => {});
+      }
+      navigationTimerRef.current = window.setTimeout(() => navigate("/games", { replace: true }), 1000);
     } catch (error) {
       const nextFieldErrors = error?.fieldErrors && typeof error.fieldErrors === "object" ? error.fieldErrors : {};
       const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
@@ -223,13 +235,20 @@ function Login() {
               </div>
 
               <div className="pt-2">
+                <audio ref={chestAudioRef} src="/cofre.m4a" preload="auto" />
                 <button
                   type="submit"
                   disabled={isSubmitting}
                   aria-busy={isSubmitting}
-                  className="w-full min-h-12 border border-vault-primary bg-vault-primary px-4 py-3 font-mono-custom text-sm sm:text-[0.95rem] tracking-[0.08em] text-vault-bg transition-all hover:bg-vault-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-cyan disabled:cursor-not-allowed disabled:opacity-70"
+                  aria-label={isChestOpen ? "Cofre abierto" : "Entrar"}
+                  className="login-chest-button mx-auto block w-full max-w-[18rem] border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-vault-primary disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  {isSubmitting ? "ENTRANDO..." : "ENTRAR"}
+                  <img
+                    src={isChestOpen ? "/chest-login-open.png" : "/chest-login-closed.png"}
+                    alt={isChestOpen ? "Cofre abierto" : "Entrar"}
+                    className="mx-auto h-auto w-full object-contain"
+                    style={{ imageRendering: "pixelated" }}
+                  />
                 </button>
               </div>
             </form>
