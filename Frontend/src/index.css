@@ -111,36 +111,6 @@ body {
 @keyframes fadeIn { from{opacity:0} to{opacity:1} }
 .animate-fade { animation: fadeIn .25s ease forwards; }
 
-@keyframes login-button-hit {
-  0%, 100% { transform: translateY(0); }
-  34% { transform: translateY(0); }
-  52% { transform: translateY(-16px); }
-  70% { transform: translateY(3px); }
-  84% { transform: translateY(-3px); }
-}
-
-@keyframes login-character-hit {
-  0% { opacity: 1; transform: translate(-50%, 115%); }
-  42% { opacity: 1; transform: translate(-50%, -18%); }
-  58% { opacity: 1; transform: translate(-50%, 6%); }
-  100% { opacity: 0; transform: translate(-50%, 6%); }
-}
-
-@keyframes login-coin-bounce {
-  0%, 100% { opacity: 0; transform: translate(-50%, 18px); }
-  15% { opacity: 1; }
-  50% { opacity: 1; transform: translate(-50%, -48px); }
-  82% { opacity: 1; transform: translate(-50%, 0); }
-}
-
-.login-button-hit { animation: login-button-hit .82s steps(5, end) both; }
-.login-character { position: absolute; z-index: 2; left: 50%; bottom: 0; width: 5.5rem; pointer-events: none; image-rendering: pixelated; animation: login-character-hit .82s steps(6, end) both; }
-.login-coin { position: absolute; z-index: 3; left: 50%; top: 0; color: var(--px-yellow); font-size: 1.6rem; line-height: 1; text-shadow: 2px 2px 0 #8a5200, 0 0 10px rgba(255,204,64,.8); animation: login-coin-bounce .82s steps(6, end) both; }
-
-@media (prefers-reduced-motion: reduce) {
-  .login-button-hit, .login-character, .login-coin { animation-duration: .01ms; animation-iteration-count: 1; }
-}
-
 .px-section-title {
   font-family: 'Press Start 2P', monospace;
   font-size: 0.6rem;
