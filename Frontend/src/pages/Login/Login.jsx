@@ -248,7 +248,7 @@ function Login() {
                   className="login-chest-button mx-auto block w-full max-w-[18rem] border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-vault-primary disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   <img
-                    src={isChestOpen ? "/chest-login-open.png" : "/chest-login-closed.png"}
+                    src={isChestOpen ? "/abierto.png" : "/cerrado.png"}
                     alt={isChestOpen ? "Cofre abierto" : "Entrar"}
                     className="mx-auto h-auto w-full object-contain"
                     style={{ imageRendering: "pixelated" }}
