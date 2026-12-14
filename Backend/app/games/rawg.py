@@ -12,13 +12,42 @@ from fastapi import HTTPException
 from app.core.config import settings
 
 
-def search_rawg_games(search: str | None, page: int, page_size: int) -> dict:
+PLATFORM_IDS = {
+    "android": "21",
+    "ios": "3",
+    "pc": "4",
+    "linux": "6",
+    "macos": "5",
+    "nintendo switch": "7",
+    "playstation 4": "18",
+    "playstation 5": "187",
+    "xbox one": "1",
+    "xbox series": "186",
+}
+
+
+def search_rawg_games(
+    search: str | None,
+    page: int,
+    page_size: int,
+    genre: str | None = None,
+    platform: str | None = None,
+    year: int | None = None,
+) -> dict:
     if not settings.rawg_api_key:
         raise HTTPException(status_code=503, detail="RAWG_API_KEY no está configurada")
 
     query = {"key": settings.rawg_api_key, "page": page, "page_size": page_size}
     if search:
         query["search"] = search
+    if genre:
+        query["genres"] = genre.strip().lower().replace(" ", "-")
+    if platform:
+        platform_id = PLATFORM_IDS.get(platform.strip().lower())
+        if platform_id:
+            query["platforms"] = platform_id
+    if year:
+        query["dates"] = f"{year}-01-01,{year}-12-31"
     url = f"{settings.rawg_api_url.rstrip('/')}/games?{urlencode(query)}"
     request = Request(url, headers={"Accept": "application/json"})
     try:

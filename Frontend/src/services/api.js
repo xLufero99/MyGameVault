@@ -28,10 +28,13 @@ export async function checkHealth() {
   }
 }
 
-export async function getDiscoverGames({ search = "", page = 1, size = 20 } = {}) {
+export async function getDiscoverGames({ search = "", page = 1, size = 40, genre = "", platform = "", year = "" } = {}) {
   if (!API_URL) throw new Error("VITE_API_URL no está definida");
   const params = new URLSearchParams({ page, size });
   if (search.trim()) params.set("search", search.trim());
+  if (genre) params.set("genre", genre);
+  if (platform) params.set("platform", platform);
+  if (year) params.set("year", year);
   const response = await fetch(`${API_URL}/api/games/discover?${params}`);
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
