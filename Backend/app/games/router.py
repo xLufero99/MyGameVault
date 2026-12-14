@@ -35,8 +35,11 @@ def discover_games(
     search: str | None = Query(default=None, max_length=100),
     page: int = Query(default=1, ge=1),
     size: int = Query(default=20, ge=1, le=40),
+    genre: str | None = Query(default=None, max_length=50),
+    platform: str | None = Query(default=None, max_length=50),
+    year: int | None = Query(default=None, ge=1950, le=2100),
 ) -> ExternalGameResponse:
-    data = search_rawg_games(search, page, size)
+    data = search_rawg_games(search, page, size, genre, platform, year)
     items = []
     for game in data.get("results", []):
         released = game.get("released")

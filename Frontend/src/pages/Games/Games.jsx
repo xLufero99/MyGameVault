@@ -11,6 +11,9 @@ const SORT_OPTIONS = [
   { value: 'title', label: 'TÍTULO' },
 ];
 
+const GENRE_OPTIONS = ['Action', 'Adventure', 'Indie', 'Platformer', 'Puzzle', 'RPG', 'Shooter', 'Strategy'];
+const PLATFORM_OPTIONS = ['Android', 'iOS', 'PC', 'Linux', 'macOS', 'Nintendo Switch', 'PlayStation 4', 'PlayStation 5', 'Xbox One', 'Xbox Series'];
+
 function getParam(searchParams, key) {
   const value = searchParams.get(key);
   return value ? value : '';
@@ -30,7 +33,7 @@ function Games() {
     let active = true;
     setLoading(true);
     setLoadError('');
-    getDiscoverGames({ search: query, page, size: 20 })
+    getDiscoverGames({ search: query, page, size: 40, genre: genreParam, platform: platformParam, year: yearParam })
       .then((data) => {
         if (!active) return;
         setCatalogMeta({ total: data.total ?? 0, page: data.page ?? page, pages: Math.max(1, Math.ceil((data.total ?? 0) / (data.size ?? 20))) });
@@ -52,10 +55,10 @@ function Games() {
     return () => {
       active = false;
     };
-  }, [query, page]);
+  }, [query, page, genreParam, platformParam, yearParam]);
 
-  const ALL_GENRES = [...new Set(games.flatMap((game) => game.genre))].sort((a, b) => a.localeCompare(b));
-  const ALL_PLATFORMS = [...new Set(games.flatMap((game) => game.platform))].sort((a, b) => a.localeCompare(b));
+  const ALL_GENRES = GENRE_OPTIONS;
+  const ALL_PLATFORMS = PLATFORM_OPTIONS;
   const ALL_YEARS = [...new Set(games.map((game) => game.year).filter(Boolean))].sort((a, b) => b - a);
   const genreParam = getParam(searchParams, 'genre');
   const selectedGenre = ALL_GENRES.includes(genreParam) ? genreParam : '';
@@ -78,9 +81,6 @@ function Games() {
 
   const filteredGames = games.filter((game) => {
     if (normalizedQuery && !game.title.toLowerCase().includes(normalizedQuery)) return false;
-    if (selectedGenre && !game.genre.includes(selectedGenre)) return false;
-    if (selectedPlatform && !game.platform.includes(selectedPlatform)) return false;
-    if (hasYearFilter && game.year !== yearNumber) return false;
     if (game.score < minScore) return false;
     return true;
   });
