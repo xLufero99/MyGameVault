@@ -27,7 +27,8 @@ class UserGameListRead(UserGameListBase):
 
 
 class UserGameListCreate(BaseModel):
-    game_id: uuid.UUID
+    game_id: uuid.UUID | None = None
+    external_id: int | None = None
     status: GameListStatus = GameListStatus.PLAN_TO_PLAY
     favorite: bool = False
     start_date: date | None = None

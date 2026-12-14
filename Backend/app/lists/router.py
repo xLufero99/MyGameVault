@@ -12,6 +12,7 @@ from app.lists.repository import UserGameListRepository
 from app.lists.schemas import UserGameListCreate, UserGameListRead, UserGameListUpdate
 from app.lists.service import UserGameListService, add_to_library
 from app.users.models import User
+from app.games.service import ensure_game_from_rawg
 
 router = APIRouter(prefix="/lists", tags=["library"])
 
@@ -25,7 +26,7 @@ def add_game(
     return add_to_library(
         session,
         user.id,
-        game_id=payload.game_id,
+        game_id=payload.game_id or ensure_game_from_rawg(session, payload.external_id, user.id).id,
         status=payload.status,
         favorite=payload.favorite,
         start_date=payload.start_date,

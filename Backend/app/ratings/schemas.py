@@ -23,7 +23,8 @@ class RatingRead(RatingBase):
 
 
 class RatingCreate(BaseModel):
-    game_id: uuid.UUID
+    game_id: uuid.UUID | None = None
+    external_id: int | None = None
     value: int = Field(ge=1, le=10)
 
 

@@ -15,6 +15,7 @@ from app.ratings.repository import RatingRepository
 from app.ratings.schemas import RatingCreate, RatingRead, RatingSummary
 from app.ratings.service import upsert_rating
 from app.users.models import User
+from app.games.service import ensure_game_from_rawg
 
 router = APIRouter(prefix="/ratings", tags=["ratings"])
 
@@ -25,7 +26,8 @@ def rate_game(
     user: User = Depends(require_user),
     session: Session = Depends(get_db),
 ) -> Rating:
-    return upsert_rating(session, user.id, payload.game_id, payload.value)
+    game_id = payload.game_id or ensure_game_from_rawg(session, payload.external_id, user.id).id
+    return upsert_rating(session, user.id, game_id, payload.value)
 
 
 @router.get("/games/{game_id}/summary", response_model=RatingSummary)

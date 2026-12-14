@@ -24,7 +24,8 @@ class ReviewRead(ReviewBase):
 
 
 class ReviewCreate(BaseModel):
-    game_id: uuid.UUID
+    game_id: uuid.UUID | None = None
+    external_id: int | None = None
     content: str = Field(min_length=1, max_length=5000)
 
 
