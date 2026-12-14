@@ -39,8 +39,8 @@ class ReviewRatingCreate(BaseModel):
     def validate_payload(self) -> "ReviewRatingCreate":
         if self.game_id is None and self.external_id is None:
             raise ValueError("game_id o external_id es obligatorio")
-        if self.rating is None and self.content is None:
-            raise ValueError("rating o content es obligatorio")
+        if self.rating is None:
+            raise ValueError("rating es obligatorio")
         return self
 
 
