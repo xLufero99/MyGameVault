@@ -111,6 +111,17 @@ body {
 @keyframes fadeIn { from{opacity:0} to{opacity:1} }
 .animate-fade { animation: fadeIn .25s ease forwards; }
 
+.login-chest-button { transition: filter .16s ease, transform .16s ease; }
+.login-chest-button:active { transform: translateY(2px); }
+
+@media (min-width: 768px) {
+  .login-chest-button:hover { filter: drop-shadow(0 0 8px rgba(224,64,251,.9)) drop-shadow(0 0 22px rgba(224,64,251,.55)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-chest-button { transition: none; }
+}
+
 .px-section-title {
   font-family: 'Press Start 2P', monospace;
   font-size: 0.6rem;
