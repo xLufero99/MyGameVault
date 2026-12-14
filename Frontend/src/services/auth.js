@@ -200,7 +200,11 @@ export async function registerUser({ email, username, password }) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, username, password }),
   });
-  return validateUserRead(payload);
+  if (!isPlainObject(payload)) throw invalidResponseError();
+  if (typeof payload.access_token !== "string" || !payload.access_token.trim()) {
+    throw invalidResponseError();
+  }
+  return { ...payload, user: validateUserRead(payload.user) };
 }
 
 export async function loginUser({ identifier, password }) {

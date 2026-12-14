@@ -31,9 +31,14 @@ router = APIRouter(tags=["auth"])
 profile_router = APIRouter(prefix="/users", tags=["users"])
 
 
-@router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
-def register(payload: UserRegister, session: Session = Depends(get_db)) -> UserRead:
-    return register_user(session, payload.email, payload.username, payload.password)
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def register(payload: UserRegister, session: Session = Depends(get_db)) -> TokenResponse:
+    token, user = register_user(session, payload.email, payload.username, payload.password)
+    return TokenResponse(
+        access_token=token,
+        expires_in=60 * settings.access_token_expire_minutes,
+        user=user,
+    )
 
 
 @router.post("/login", response_model=TokenResponse)

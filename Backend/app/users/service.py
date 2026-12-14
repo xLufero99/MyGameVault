@@ -71,8 +71,15 @@ class UserService:
         self._repository.commit()
 
 
-def register_user(session: Session, email: str, username: str, password: str) -> User:
-    return UserService(UserRepository(session)).register(email, username, password)
+def register_user(session: Session, email: str, username: str, password: str) -> tuple[str, User]:
+    user = UserService(UserRepository(session)).register(email, username, password)
+    token = create_access_token(
+        user_id=str(user.id),
+        email=user.email,
+        username=user.username,
+        role=user.role.value,
+    )
+    return token, user
 
 
 def login_user(session: Session, identifier: str, password: str) -> tuple[str, User]:
