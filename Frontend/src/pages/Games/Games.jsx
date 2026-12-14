@@ -29,6 +29,10 @@ function Games() {
   const query = getParam(searchParams, 'search');
   const pageParam = Number(getParam(searchParams, 'page') || '1');
   const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
+  const genreParam = getParam(searchParams, 'genre');
+  const platformParam = getParam(searchParams, 'platform');
+  const yearParam = getParam(searchParams, 'year');
+
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -60,11 +64,8 @@ function Games() {
   const ALL_GENRES = GENRE_OPTIONS;
   const ALL_PLATFORMS = PLATFORM_OPTIONS;
   const ALL_YEARS = [...new Set(games.map((game) => game.year).filter(Boolean))].sort((a, b) => b - a);
-  const genreParam = getParam(searchParams, 'genre');
   const selectedGenre = ALL_GENRES.includes(genreParam) ? genreParam : '';
-  const platformParam = getParam(searchParams, 'platform');
   const selectedPlatform = ALL_PLATFORMS.includes(platformParam) ? platformParam : '';
-  const yearParam = getParam(searchParams, 'year');
   const yearNumber = Number(yearParam);
   const hasYearFilter = yearParam !== '' && Number.isFinite(yearNumber) && ALL_YEARS.includes(yearNumber);
   const sortParam = getParam(searchParams, 'sort');
