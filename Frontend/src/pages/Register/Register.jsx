@@ -7,6 +7,7 @@ const USERNAME_MAX = 30;
 const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 128;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const chestCloseAudio = typeof Audio !== "undefined" ? new Audio("/cofre%20cerrandose%20.m4a") : null;
 
 function getRegisterErrors(values) {
   const errors = {};
@@ -49,6 +50,7 @@ function Register() {
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isChestClosed, setIsChestClosed] = useState(false);
   const [formError, setFormError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const usernameRef = useRef(null);
@@ -117,17 +119,36 @@ function Register() {
     }
     isSubmittingRef.current = true;
     setIsSubmitting(true);
+    if (chestCloseAudio) {
+      chestCloseAudio.pause();
+      chestCloseAudio.currentTime = 0;
+      chestCloseAudio.muted = true;
+      chestCloseAudio.play().catch(() => {});
+    }
     try {
       await registerUser({
         email: values.email.trim(),
         username: values.username.trim(),
         password: values.password,
       });
-      navigate("/login", {
-        replace: true,
-        state: { message: "Cuenta creada correctamente. Inicia sesión para continuar." },
-      });
+      setIsChestClosed(true);
+      if (chestCloseAudio) {
+        chestCloseAudio.muted = false;
+        chestCloseAudio.currentTime = 0;
+        chestCloseAudio.play().catch(() => {});
+      }
+      window.setTimeout(() => {
+        navigate("/login", {
+          replace: true,
+          state: { message: "Cuenta creada correctamente. Inicia sesión para continuar." },
+        });
+      }, 1000);
     } catch (error) {
+      if (chestCloseAudio) {
+        chestCloseAudio.pause();
+        chestCloseAudio.currentTime = 0;
+        chestCloseAudio.muted = false;
+      }
       const nextFieldErrors = error?.fieldErrors && typeof error.fieldErrors === "object" ? error.fieldErrors : {};
       const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
       setFieldErrors(nextFieldErrors);
@@ -321,9 +342,15 @@ function Register() {
                   type="submit"
                   disabled={isSubmitting}
                   aria-busy={isSubmitting}
-                  className="w-full min-h-12 border border-vault-primary bg-vault-primary px-4 py-3 font-mono-custom text-sm sm:text-[0.95rem] tracking-[0.08em] text-vault-bg transition-all hover:bg-vault-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-cyan disabled:cursor-not-allowed disabled:opacity-70"
+                  aria-label={isChestClosed ? "Cuenta creada" : "Crear cuenta"}
+                  className="login-chest-button mx-auto block w-full max-w-[12rem] md:max-w-[14rem] border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-vault-primary disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  {isSubmitting ? "CREANDO CUENTA..." : "CREAR CUENTA"}
+                  <img
+                    src={isChestClosed ? "/crear_cerrado.png" : "/crear_abierto.png"}
+                    alt={isChestClosed ? "Cuenta creada" : "Crear cuenta"}
+                    className="mx-auto h-auto w-full object-contain"
+                    style={{ imageRendering: "pixelated" }}
+                  />
                 </button>
               </div>
             </form>
