@@ -79,3 +79,4 @@ class UserStats(BaseModel):
     favorite_count: int = 0
     ratings_count: int = 0
     reviews_count: int = 0
+    favorite_genre: str | None = None
