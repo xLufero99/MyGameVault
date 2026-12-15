@@ -30,8 +30,8 @@ def add_game(
     payload: UserGameListCreate,
     user: User = Depends(require_user),
     session: Session = Depends(get_db),
-) -> UserGameList:
-    return add_to_library(
+) -> UserGameListRead:
+    entry = add_to_library(
         session,
         user.id,
         game_id=payload.game_id or ensure_game_from_rawg(session, payload.external_id, user.id).id,
@@ -40,6 +40,7 @@ def add_game(
         start_date=payload.start_date,
         end_date=payload.end_date,
     )
+    return _read_entry(entry)
 
 
 @router.get("", response_model=list[UserGameListRead])
@@ -55,13 +56,13 @@ def update_game(
     payload: UserGameListUpdate,
     user: User = Depends(require_user),
     session: Session = Depends(get_db),
-) -> UserGameList:
+) -> UserGameListRead:
     repository = UserGameListRepository(session)
     entry = repository.get_for_user(entry_id, user.id)
     if entry is None:
         raise HTTPException(status_code=404, detail="Elemento no encontrado")
     values = payload.model_dump(exclude_unset=True)
-    return UserGameListService(repository).update(entry, **values)
+    return _read_entry(UserGameListService(repository).update(entry, **values))
 
 
 @router.delete("/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
