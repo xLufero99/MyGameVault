@@ -34,6 +34,7 @@ export function AuthProvider({ children }) {
   const isRestoringRef = useRef(Boolean(initialSession.token) && !initialSession.expired);
   const expiryTimerRef = useRef(null);
   const expiryHandledRef = useRef(initialSession.expired);
+  const userRef = useRef(null);
 
   const clearExpiryTimer = useCallback(() => {
     if (expiryTimerRef.current !== null) {
@@ -42,11 +43,16 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const clearSessionState = useCallback((nextUser = null) => {
+  const applyUser = useCallback((nextUser) => {
+    userRef.current = nextUser;
     setUser(nextUser);
+  }, []);
+
+  const clearSessionState = useCallback((nextUser = null) => {
+    applyUser(nextUser);
     setIsAuthLoading(false);
     isRestoringRef.current = false;
-  }, []);
+  }, [applyUser]);
 
   const handleExpiredSession = useCallback((message = EXPIRED_SESSION_MESSAGE) => {
     if (expiryHandledRef.current) return;
@@ -61,6 +67,43 @@ export function AuthProvider({ children }) {
     setSessionNotice(message);
     clearSessionState(null);
   }, [clearExpiryTimer, clearSessionState]);
+
+  const getSessionSnapshot = useCallback(() => {
+    const currentUser = userRef.current;
+    const stored = getStoredAuthSession();
+    if (!currentUser || !stored.token) return null;
+    const expiresAtMs = stored.expiresAtMs ?? computeAccessTokenExpiresAtMs({ token: stored.token });
+    if (isSessionExpired(expiresAtMs)) return null;
+    return {
+      sessionId: sessionRef.current,
+      userId: currentUser.id,
+      token: stored.token,
+    };
+  }, []);
+
+  const updateUser = useCallback((updatedUser, snapshot) => {
+    if (!snapshot || !updatedUser || typeof updatedUser !== "object") return false;
+    if (typeof updatedUser.id !== "string" || updatedUser.id !== snapshot.userId) return false;
+    if (sessionRef.current !== snapshot.sessionId || expiryHandledRef.current) return false;
+    const currentUser = userRef.current;
+    if (!currentUser || currentUser.id !== snapshot.userId) return false;
+    const stored = getStoredAuthSession();
+    if (!stored.token || stored.token !== snapshot.token) return false;
+    const expiresAtMs = stored.expiresAtMs ?? computeAccessTokenExpiresAtMs({ token: stored.token });
+    if (isSessionExpired(expiresAtMs)) return false;
+    applyUser(updatedUser);
+    return true;
+  }, [applyUser]);
+
+  const handleUnauthorized = useCallback((snapshot = null) => {
+    if (snapshot) {
+      if (sessionRef.current !== snapshot.sessionId) return false;
+      const stored = getStoredAuthSession();
+      if (!stored.token || stored.token !== snapshot.token) return false;
+    }
+    handleExpiredSession();
+    return true;
+  }, [handleExpiredSession]);
 
   const scheduleExpiry = useCallback((expiresAtMs, activeSessionId) => {
     clearExpiryTimer();
@@ -124,7 +167,7 @@ export function AuthProvider({ children }) {
           handleExpiredSession();
           return;
         }
-        setUser(profile);
+        applyUser(profile);
       })
       .catch((error) => {
         if (!active || sessionRef.current !== sessionId || expiryHandledRef.current) return;
@@ -145,7 +188,7 @@ export function AuthProvider({ children }) {
           return;
         }
 
-        setUser(null);
+        applyUser(null);
         setAuthError(error?.message || "No se pudo comprobar tu sesi?n. Int?ntalo de nuevo.");
       })
       .finally(() => {
@@ -158,7 +201,7 @@ export function AuthProvider({ children }) {
       active = false;
       clearExpiryTimer();
     };
-  }, [clearExpiryTimer, clearSessionState, handleExpiredSession, initialSession, scheduleExpiry]);
+  }, [applyUser, clearExpiryTimer, clearSessionState, handleExpiredSession, initialSession, scheduleExpiry]);
 
   useEffect(() => {
     function recheckExpiry() {
@@ -206,11 +249,11 @@ export function AuthProvider({ children }) {
     }
 
     scheduleExpiry(expiresAtMs, sessionId);
-    setUser(data.user);
+    applyUser(data.user);
     setIsAuthLoading(false);
     isRestoringRef.current = false;
     return data.user;
-  }, [clearSessionState, scheduleExpiry]);
+  }, [applyUser, clearSessionState, scheduleExpiry]);
 
   const login = useCallback(async ({ identifier, password }) => {
     if (isRestoringRef.current) {
@@ -267,9 +310,9 @@ export function AuthProvider({ children }) {
     setIsVoluntaryLogout(true);
     setSessionNotice("");
     setAuthError("");
-    setUser(null);
+    applyUser(null);
     setIsAuthLoading(false);
-  }, [clearExpiryTimer]);
+  }, [applyUser, clearExpiryTimer]);
 
   const dismissAuthError = useCallback(() => setAuthError(""), []);
   const dismissSessionNotice = useCallback(() => setSessionNotice(""), []);
@@ -287,11 +330,14 @@ export function AuthProvider({ children }) {
       register,
       establishSession,
       logout,
+      getSessionSnapshot,
+      updateUser,
+      handleUnauthorized,
       dismissAuthError,
       dismissSessionNotice,
       consumeVoluntaryLogout,
     }),
-    [user, isAuthLoading, authError, sessionNotice, isVoluntaryLogout, login, register, establishSession, logout, dismissAuthError, dismissSessionNotice, consumeVoluntaryLogout],
+    [user, isAuthLoading, authError, sessionNotice, isVoluntaryLogout, login, register, establishSession, logout, getSessionSnapshot, updateUser, handleUnauthorized, dismissAuthError, dismissSessionNotice, consumeVoluntaryLogout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

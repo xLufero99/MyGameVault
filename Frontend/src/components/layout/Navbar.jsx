@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Link } from "react-router";
+import { useAuth } from "../../hooks/useAuth";
+import Avatar from "../profile/Avatar";
 import MusicWidget from './MusicWidget';
 
 const GUEST_NAV_ITEMS = [
@@ -14,7 +16,8 @@ const AUTH_NAV_ITEMS = [
   { label: 'MI PERFIL', path: '/profile' },
 ];
 
-export default function Navbar({ isLoggedIn, isAuthLoading, user, onLogout }) {
+export default function Navbar({ isLoggedIn, isAuthLoading, onLogout }) {
+  const { user } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -45,7 +48,7 @@ export default function Navbar({ isLoggedIn, isAuthLoading, user, onLogout }) {
 
   const username = typeof user?.username === "string" && user.username.trim() ? user.username : "";
   const displayUsername = username.length > 30 ? `${username.slice(0, 30)}...` : username;
-  const avatarInitial = username ? username.charAt(0).toUpperCase() : "";
+  const avatarUrl = typeof user?.avatar_url === "string" && user.avatar_url.trim() ? user.avatar_url : "";
   const navItems = isLoggedIn ? AUTH_NAV_ITEMS : GUEST_NAV_ITEMS;
   const visibleNavItems = isAuthLoading ? [] : navItems;
 
@@ -109,9 +112,12 @@ export default function Navbar({ isLoggedIn, isAuthLoading, user, onLogout }) {
                 className="flex min-w-0 items-center gap-2 border border-vault-border px-2 sm:px-3 py-1.5 hover:border-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
                 onClick={closeMenu}
               >
-                <div className="w-6 h-6 flex shrink-0 items-center justify-center text-xs font-bold bg-vault-primary text-vault-bg font-mono-custom">
-                  {avatarInitial || "?"}
-                </div>
+                <Avatar
+                  src={avatarUrl}
+                  username={username || "?"}
+                  size="sm"
+                  className="w-6! h-6! border-0! bg-vault-primary! text-vault-bg! text-xs! shadow-none!"
+                />
                 <span
                   className="hidden min-w-0 max-w-[8rem] truncate text-xs text-vault-text font-mono-custom sm:block lg:max-w-[12rem]"
                   title={username}

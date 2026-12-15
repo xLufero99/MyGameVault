@@ -2,6 +2,7 @@
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
 import { getLocationFrom } from "../../utils/authNavigation";
+import { isValidUserId } from "../../services/profile";
 import { addToLibrary, createReviewWithRating, getDiscoverGame, getGameMedia, getReviews, getReviewsByExternalId } from "../../services/api";
 import { ScoreBadge } from "../../components/ui/ScoreBar";
 
@@ -128,7 +129,22 @@ export default function LiveGameDetails() {
           </div>
         </form>
         {error && <p className="mb-4 text-sm text-vault-red">{error}</p>}
-        {reviews.length === 0 ? <p className="text-sm text-vault-muted">Aún no hay reseñas de la comunidad.</p> : reviews.map((review) => <article key={review.id} className="mb-3 border border-vault-border bg-vault-card p-4 text-sm text-vault-text"><div className="mb-2 flex items-center justify-between gap-3"><strong className="text-vault-primary">@{review.username}</strong><ScoreBadge score={review.rating} size="xs" /></div>{review.content && <p>{review.content}</p>}</article>)}
+        {reviews.length === 0 ? <p className="text-sm text-vault-muted">Aún no hay reseñas de la comunidad.</p> : reviews.map((review) => {
+          const profilePath = isValidUserId(review.user_id) ? `/users/${review.user_id}` : "";
+          return (
+            <article key={review.id} className="mb-3 border border-vault-border bg-vault-card p-4 text-sm text-vault-text">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                {profilePath ? (
+                  <Link to={profilePath} className="text-vault-primary underline decoration-vault-primary/50 underline-offset-4 hover:text-vault-cyan focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary">@{review.username}</Link>
+                ) : (
+                  <strong className="text-vault-primary">@{review.username}</strong>
+                )}
+                <ScoreBadge score={review.rating} size="xs" />
+              </div>
+              {review.content && <p>{review.content}</p>}
+            </article>
+          );
+        })}
       </section>
     </div>
   );
