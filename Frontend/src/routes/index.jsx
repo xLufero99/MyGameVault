@@ -6,6 +6,7 @@ import Home from "../pages/Home/Home";
 import Games from "../pages/Games/Games";
 import LiveGameDetails from "../pages/GameDetails/LiveGameDetails";
 import MyVault from "../pages/MyVault/MyVault";
+import LiveVault from "../pages/MyVault/LiveVault";
 import Profile from "../pages/Profile/Profile";
 import Login from "../pages/Login/Login";
 import Register from "../pages/Register/Register";
@@ -27,7 +28,7 @@ const router = createBrowserRouter([
       {
         element: <ProtectedRoute />,
         children: [
-          { path: "vault", element: <MyVault /> },
+          { path: "vault", element: <LiveVault /> },
           { path: "lista", element: <MyVault /> },
           { path: "profile", element: <Profile /> },
           { path: "perfil", element: <Profile /> },
