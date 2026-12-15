@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
 import { getLocationFrom } from "../../utils/authNavigation";
 import { isValidUserId } from "../../services/profile";
-import { addToLibrary, createReviewWithRating, getDiscoverGame, getGameMedia, getReviews, getReviewsByExternalId } from "../../services/api";
+import { addToLibrary, createReviewWithRating, getDiscoverGame, getGameMedia, getLibrary, getReviews, getReviewsByExternalId } from "../../services/api";
 import { ScoreBadge } from "../../components/ui/ScoreBar";
 
 export default function LiveGameDetails() {
@@ -24,6 +24,7 @@ export default function LiveGameDetails() {
   const [mediaError, setMediaError] = useState("");
   const [selectedScreenshot, setSelectedScreenshot] = useState(null);
   const [libraryMessage, setLibraryMessage] = useState("");
+  const [libraryEntry, setLibraryEntry] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -43,6 +44,13 @@ export default function LiveGameDetails() {
     return () => { active = false; };
   }, [id]);
 
+  useEffect(() => {
+    if (!isAuthenticated) { setLibraryEntry(null); return; }
+    getLibrary()
+      .then((entries) => setLibraryEntry(entries.find((entry) => String(entry.external_id) === String(id)) ?? null))
+      .catch(() => setLibraryEntry(null));
+  }, [id, isAuthenticated]);
+
   async function submitReview(event) {
     event.preventDefault();
     if (!isAuthenticated) return navigate("/login", { state: { from: getLocationFrom(location) } });
@@ -58,7 +66,7 @@ export default function LiveGameDetails() {
 
   async function saveToLibrary() {
     if (!isAuthenticated) return navigate("/login", { state: { from: `/games/${id}` } });
-    try { await addToLibrary({ externalId: id }); setLibraryMessage("AÑADIDO A TU BIBLIOTECA"); } catch (e) { setError(e.message); }
+    try { const entry = await addToLibrary({ externalId: id }); setLibraryEntry(entry); setLibraryMessage("AÑADIDO A TU BIBLIOTECA"); } catch (e) { setError(e.message); }
   }
 
   if (loading) return <div className="p-10 text-center font-mono-custom text-vault-muted">CARGANDO JUEGO...</div>;
@@ -84,7 +92,7 @@ export default function LiveGameDetails() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <h1 className="text-3xl font-bold text-vault-text">{game.name}</h1>
             <div className="shrink-0">
-              <button type="button" onClick={saveToLibrary} className="border border-vault-primary px-4 py-3 font-mono-custom text-xs text-vault-primary hover:bg-vault-primary hover:text-vault-bg">+ AÑADIR A MI BIBLIOTECA</button>
+              <button type="button" onClick={saveToLibrary} disabled={Boolean(libraryEntry)} className={`border px-4 py-3 font-mono-custom text-xs ${libraryEntry ? "cursor-default border-vault-green text-vault-green" : "border-vault-primary text-vault-primary hover:bg-vault-primary hover:text-vault-bg"}`}>{libraryEntry ? "✓ YA ESTÁ EN TU BIBLIOTECA" : "+ AÑADIR A MI BIBLIOTECA"}</button>
               {libraryMessage && <p className="mt-2 text-xs text-vault-green">{libraryMessage}</p>}
             </div>
           </div>
