@@ -1,6 +1,8 @@
 """Búsqueda y caché de vídeos de YouTube para páginas de juegos."""
 
 import json
+import re
+import unicodedata
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
@@ -20,7 +22,7 @@ def _search(query: str) -> dict:
         "q": query,
         "type": "video",
         "order": "viewCount",
-        "maxResults": 5,
+        "maxResults": 10,
         "relevanceLanguage": "es",
         "videoEmbeddable": "true",
         "videoSyndicated": "true",
@@ -32,18 +34,40 @@ def _search(query: str) -> dict:
         raise HTTPException(status_code=502, detail="No se pudo consultar YouTube") from exc
 
 
+def _tokens(value: str) -> set[str]:
+    normalized = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode().lower()
+    return {token for token in re.findall(r"[a-z0-9]+", normalized) if len(token) > 2}
+
+
+def _belongs_to_game(video_title: str, game_title: str) -> bool:
+    game_tokens = _tokens(game_title)
+    if not game_tokens:
+        return False
+    matches = _tokens(video_title) & game_tokens
+    required = 1 if len(game_tokens) == 1 else max(2, round(len(game_tokens) * 0.6))
+    return len(matches) >= required
+
+
 def get_cached_or_search(session: Session, external_game_id: int, game_title: str) -> list[dict]:
     external_id = str(external_game_id)
     cached = list(session.query(GameVideo).filter(GameVideo.external_game_id == external_id).all())
-    if cached:
-        return [_serialize(video) for video in cached]
-
-    found: list[GameVideo] = []
+    invalid_cached = [video for video in cached if not _belongs_to_game(video.title, game_title)]
+    for video in invalid_cached:
+        session.delete(video)
+    cached = [video for video in cached if video not in invalid_cached]
+    found: list[GameVideo] = list(cached)
+    existing_types = {video.video_type for video in cached}
     for video_type, suffix in (("trailer", "trailer español"), ("gameplay", "gameplay español") ):
-        results = _search(f"{game_title} {suffix}").get("items", [])
-        if not results:
+        if video_type in existing_types:
             continue
-        item = results[0]
+        results = _search(f'"{game_title}" {suffix}').get("items", [])
+        matching_results = [
+            item for item in results
+            if _belongs_to_game(item.get("snippet", {}).get("title", ""), game_title)
+        ]
+        if not matching_results:
+            continue
+        item = matching_results[0]
         snippet = item.get("snippet", {})
         video_id = item.get("id", {}).get("videoId")
         if not video_id:
