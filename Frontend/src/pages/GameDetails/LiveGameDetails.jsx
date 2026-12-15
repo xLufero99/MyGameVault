@@ -65,6 +65,14 @@ export default function LiveGameDetails() {
   const genres = (game.genres || []).map((item) => item.name);
   const platforms = (game.platforms || []).map((item) => item.platform?.name).filter(Boolean);
   const getMovieUrl = (movie) => movie.data?.max || movie.data?.["1080"] || movie.data?.["720"] || movie.data?.["480"] || movie.data?.["360"] || "";
+  const gameplayKeywords = /gameplay|walkthrough|playthrough|game play/i;
+  const selectedMovies = movies.reduce((selected, movie) => {
+    const isGameplay = gameplayKeywords.test(movie.name || "");
+    const slot = isGameplay ? "gameplay" : "trailer";
+    if (!selected[slot]) selected[slot] = movie;
+    return selected;
+  }, {});
+  const visibleMovies = Object.values(selectedMovies);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
@@ -94,10 +102,10 @@ export default function LiveGameDetails() {
         <section className="mb-10">
           <h2 className="mb-4 font-pixel text-vault-primary">TRAILERS Y GAMEPLAYS</h2>
           {mediaLoading && <p className="text-sm text-vault-muted">CARGANDO MULTIMEDIA...</p>}
-          {!mediaLoading && movies.length === 0 && <p className="text-sm text-vault-muted">RAWG no tiene trailers disponibles para este juego.</p>}
+          {!mediaLoading && visibleMovies.length === 0 && <p className="text-sm text-vault-muted">RAWG no tiene trailers disponibles para este juego.</p>}
           {mediaError && <p className="mt-2 text-sm text-vault-red">{mediaError}</p>}
           <div className="space-y-5">
-            {movies.map((movie) => {
+            {visibleMovies.map((movie) => {
               const movieUrl = getMovieUrl(movie);
               return <div key={movie.id} className="border border-vault-border bg-vault-card p-3">
                 <p className="mb-2 text-sm text-vault-cyan">▶ {movie.name || "Trailer"}</p>
@@ -105,7 +113,7 @@ export default function LiveGameDetails() {
               </div>;
             })}
           </div>
-          {movies.length > 0 && <p className="mt-2 text-xs text-vault-muted">Vídeos proporcionados por RAWG.</p>}
+          {visibleMovies.length > 0 && <p className="mt-2 text-xs text-vault-muted">Mostrando como máximo un trailer y un gameplay de RAWG.</p>}
         </section>
         {selectedScreenshot && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label="Captura ampliada" onClick={() => setSelectedScreenshot(null)}><button type="button" className="absolute right-5 top-5 border border-vault-primary px-3 py-2 font-mono-custom text-vault-primary" onClick={() => setSelectedScreenshot(null)}>X CERRAR</button><img src={selectedScreenshot} alt={`Captura ampliada de ${game.name}`} className="max-h-[90vh] max-w-[95vw] object-contain" onClick={(event) => event.stopPropagation()} /></div>}
         <h2 className="mb-4 font-pixel text-vault-primary">RESEÑAS MYGAMEVAULT</h2>
