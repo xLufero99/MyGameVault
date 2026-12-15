@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -82,7 +83,14 @@ def get_cached_or_search(session: Session, external_game_id: int, game_title: st
         )
         session.add(video)
         found.append(video)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # Dos visitas pueden descubrir el mismo juego al mismo tiempo. La
+        # primera crea la fila y la segunda choca con la constraint única;
+        # en ese caso usamos el resultado que ya quedó guardado.
+        session.rollback()
+        found = list(session.query(GameVideo).filter(GameVideo.external_game_id == external_id).all())
     return [_serialize(video) for video in found]
 
 
