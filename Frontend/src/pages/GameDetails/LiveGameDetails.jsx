@@ -19,6 +19,8 @@ export default function LiveGameDetails() {
   const [sending, setSending] = useState(false);
   const [screenshots, setScreenshots] = useState([]);
   const [movies, setMovies] = useState([]);
+  const [mediaLoading, setMediaLoading] = useState(true);
+  const [mediaError, setMediaError] = useState("");
   const [selectedScreenshot, setSelectedScreenshot] = useState(null);
   const [libraryMessage, setLibraryMessage] = useState("");
 
@@ -28,8 +30,15 @@ export default function LiveGameDetails() {
       .then(([data, existingReviews]) => { if (active) { setGame(data); setReviews(existingReviews); } })
       .catch((e) => active && setError(e.message))
       .finally(() => active && setLoading(false));
-    getGameMedia(id, "screenshots").then((items) => active && setScreenshots(items)).catch(() => {});
-    getGameMedia(id, "movies").then((items) => active && setMovies(items)).catch(() => {});
+    Promise.allSettled([getGameMedia(id, "screenshots"), getGameMedia(id, "movies")])
+      .then(([screenshotsResult, moviesResult]) => {
+        if (!active) return;
+        if (screenshotsResult.status === "fulfilled") setScreenshots(screenshotsResult.value);
+        if (moviesResult.status === "fulfilled") setMovies(moviesResult.value);
+        const failedRequest = [screenshotsResult, moviesResult].find((result) => result.status === "rejected");
+        if (failedRequest) setMediaError(failedRequest.reason?.message || "No se pudo cargar el contenido multimedia.");
+      })
+      .finally(() => active && setMediaLoading(false));
     return () => { active = false; };
   }, [id]);
 
@@ -55,6 +64,7 @@ export default function LiveGameDetails() {
   if (!game) return <div className="p-10 text-center font-mono-custom text-vault-red">{error || "Juego no encontrado"}</div>;
   const genres = (game.genres || []).map((item) => item.name);
   const platforms = (game.platforms || []).map((item) => item.platform?.name).filter(Boolean);
+  const getMovieUrl = (movie) => movie.data?.max || movie.data?.["1080"] || movie.data?.["720"] || movie.data?.["480"] || movie.data?.["360"] || "";
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
@@ -81,7 +91,22 @@ export default function LiveGameDetails() {
       </div>
       <section className="mt-10 max-w-3xl">
         {screenshots.length > 0 && <section className="mb-10"><h2 className="mb-4 font-pixel text-vault-primary">CAPTURAS</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{screenshots.map((shot) => <button type="button" key={shot.id ?? shot.image} onClick={() => setSelectedScreenshot(shot.image)} className="group border border-vault-border"><img src={shot.image} alt={`Ampliar captura de ${game.name}`} loading="lazy" className="aspect-video w-full object-cover transition-transform group-hover:scale-[1.03]" /></button>)}</div><p className="mt-2 text-xs text-vault-muted">Haz clic en una captura para ampliarla. Imágenes proporcionadas por RAWG.</p></section>}
-        {movies.length > 0 && <section className="mb-10"><h2 className="mb-4 font-pixel text-vault-primary">TRAILERS Y GAMEPLAYS</h2><div className="space-y-5">{movies.map((movie) => <div key={movie.id} className="border border-vault-border bg-vault-card p-3"><p className="mb-2 text-sm text-vault-cyan">▶ {movie.name || "Trailer"}</p><video controls preload="metadata" poster={movie.preview} className="w-full"><source src={movie.data?.max ?? movie.data?.["480"]} /></video></div>)}</div><p className="mt-2 text-xs text-vault-muted">Vídeos proporcionados por RAWG.</p></section>}
+        <section className="mb-10">
+          <h2 className="mb-4 font-pixel text-vault-primary">TRAILERS Y GAMEPLAYS</h2>
+          {mediaLoading && <p className="text-sm text-vault-muted">CARGANDO MULTIMEDIA...</p>}
+          {!mediaLoading && movies.length === 0 && <p className="text-sm text-vault-muted">RAWG no tiene trailers disponibles para este juego.</p>}
+          {mediaError && <p className="mt-2 text-sm text-vault-red">{mediaError}</p>}
+          <div className="space-y-5">
+            {movies.map((movie) => {
+              const movieUrl = getMovieUrl(movie);
+              return <div key={movie.id} className="border border-vault-border bg-vault-card p-3">
+                <p className="mb-2 text-sm text-vault-cyan">▶ {movie.name || "Trailer"}</p>
+                {movieUrl ? <video controls preload="metadata" poster={movie.preview} className="w-full"><source src={movieUrl} /></video> : movie.preview ? <a href={movie.preview} target="_blank" rel="noreferrer" className="text-sm text-vault-primary underline">VER PREVISUALIZACIÓN</a> : <p className="text-sm text-vault-muted">RAWG no proporcionó un archivo reproducible.</p>}
+              </div>;
+            })}
+          </div>
+          {movies.length > 0 && <p className="mt-2 text-xs text-vault-muted">Vídeos proporcionados por RAWG.</p>}
+        </section>
         {selectedScreenshot && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label="Captura ampliada" onClick={() => setSelectedScreenshot(null)}><button type="button" className="absolute right-5 top-5 border border-vault-primary px-3 py-2 font-mono-custom text-vault-primary" onClick={() => setSelectedScreenshot(null)}>X CERRAR</button><img src={selectedScreenshot} alt={`Captura ampliada de ${game.name}`} className="max-h-[90vh] max-w-[95vw] object-contain" onClick={(event) => event.stopPropagation()} /></div>}
         <h2 className="mb-4 font-pixel text-vault-primary">RESEÑAS MYGAMEVAULT</h2>
         <form onSubmit={submitReview} className="mb-6 space-y-3">
