@@ -109,3 +109,22 @@ export async function getReviewsByExternalId(externalId) {
   if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
   return payload;
 }
+
+export async function getLibrary() {
+  const response = await fetch(`${API_URL}/api/lists`, { headers: { Authorization: `Bearer ${getStoredAccessToken()}` } });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+  return payload;
+}
+
+export async function addToLibrary({ externalId, status = "plan_to_play", favorite = false }) {
+  const response = await fetch(`${API_URL}/api/lists`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${getStoredAccessToken()}` }, body: JSON.stringify({ external_id: Number(externalId), status, favorite }) });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+  return payload;
+}
+
+export async function deleteFromLibrary(entryId) {
+  const response = await fetch(`${API_URL}/api/lists/${entryId}`, { method: "DELETE", headers: { Authorization: `Bearer ${getStoredAccessToken()}` } });
+  if (!response.ok) { const payload = await response.json().catch(() => ({})); throw new Error(payload.detail ?? `Error HTTP: ${response.status}`); }
+}

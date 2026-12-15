@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
-import { createReviewWithRating, getDiscoverGame, getReviews, getReviewsByExternalId } from "../../services/api";
+import { addToLibrary, createReviewWithRating, getDiscoverGame, getReviews, getReviewsByExternalId } from "../../services/api";
 import { ScoreBadge } from "../../components/ui/ScoreBar";
 
 export default function LiveGameDetails() {
@@ -15,6 +15,7 @@ export default function LiveGameDetails() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [libraryMessage, setLibraryMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -38,6 +39,11 @@ export default function LiveGameDetails() {
     finally { setSending(false); }
   }
 
+  async function saveToLibrary() {
+    if (!isAuthenticated) return navigate("/login", { state: { from: `/games/${id}` } });
+    try { await addToLibrary({ externalId: id }); setLibraryMessage("AÑADIDO A TU BIBLIOTECA"); } catch (e) { setError(e.message); }
+  }
+
   if (loading) return <div className="p-10 text-center font-mono-custom text-vault-muted">CARGANDO JUEGO...</div>;
   if (!game) return <div className="p-10 text-center font-mono-custom text-vault-red">{error || "Juego no encontrado"}</div>;
   const genres = (game.genres || []).map((item) => item.name);
@@ -58,6 +64,8 @@ export default function LiveGameDetails() {
             <div className="border border-vault-cyan bg-vault-card p-4"><p className="text-xs text-vault-cyan">VALORACIÓN GENERAL · RAWG</p><strong className="text-2xl text-vault-text">{game.rating || "—"}/5</strong><p className="text-xs text-vault-muted">{game.ratings_count || 0} votos externos</p></div>
             <div className="border border-vault-primary bg-vault-card p-4"><p className="text-xs text-vault-primary">COMUNIDAD MYGAMEVAULT</p><strong className="text-2xl text-vault-text">AÚN SIN VALORACIONES</strong><p className="text-xs text-vault-muted">Sé la primera persona en reseñarlo.</p></div>
           </div>
+          <button type="button" onClick={saveToLibrary} className="mt-5 border border-vault-primary px-4 py-3 font-mono-custom text-xs text-vault-primary hover:bg-vault-primary hover:text-vault-bg">+ AÑADIR A MI BIBLIOTECA</button>
+          {libraryMessage && <p className="mt-2 text-xs text-vault-green">{libraryMessage}</p>}
         </div>
       </div>
       <section className="mt-10 max-w-3xl">
