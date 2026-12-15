@@ -2,7 +2,7 @@
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
 import { getLocationFrom } from "../../utils/authNavigation";
-import { addToLibrary, createReviewWithRating, getDiscoverGame, getReviews, getReviewsByExternalId } from "../../services/api";
+import { addToLibrary, createReviewWithRating, getDiscoverGame, getGameMedia, getReviews, getReviewsByExternalId } from "../../services/api";
 import { ScoreBadge } from "../../components/ui/ScoreBar";
 
 export default function LiveGameDetails() {
@@ -17,6 +17,8 @@ export default function LiveGameDetails() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [screenshots, setScreenshots] = useState([]);
+  const [movies, setMovies] = useState([]);
   const [libraryMessage, setLibraryMessage] = useState("");
 
   useEffect(() => {
@@ -25,6 +27,8 @@ export default function LiveGameDetails() {
       .then(([data, existingReviews]) => { if (active) { setGame(data); setReviews(existingReviews); } })
       .catch((e) => active && setError(e.message))
       .finally(() => active && setLoading(false));
+    getGameMedia(id, "screenshots").then((items) => active && setScreenshots(items)).catch(() => {});
+    getGameMedia(id, "movies").then((items) => active && setMovies(items)).catch(() => {});
     return () => { active = false; };
   }, [id]);
 
@@ -75,6 +79,8 @@ export default function LiveGameDetails() {
         </div>
       </div>
       <section className="mt-10 max-w-3xl">
+        {screenshots.length > 0 && <section className="mb-10"><h2 className="mb-4 font-pixel text-vault-primary">CAPTURAS</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{screenshots.map((shot) => <img key={shot.id ?? shot.image} src={shot.image} alt={`Captura de ${game.name}`} loading="lazy" className="aspect-video w-full object-cover border border-vault-border" />)}</div><p className="mt-2 text-xs text-vault-muted">Imágenes proporcionadas por RAWG.</p></section>}
+        {movies.length > 0 && <section className="mb-10"><h2 className="mb-4 font-pixel text-vault-primary">TRAILERS Y GAMEPLAYS</h2><div className="space-y-3">{movies.map((movie) => <a key={movie.id} href={movie.data?.max ?? movie.data?.["480"] ?? movie.preview} target="_blank" rel="noreferrer" className="block border border-vault-border bg-vault-card p-3 text-sm text-vault-cyan hover:border-vault-primary">▶ {movie.name || "Ver vídeo"}</a>)}</div><p className="mt-2 text-xs text-vault-muted">Vídeos proporcionados por RAWG.</p></section>}
         <h2 className="mb-4 font-pixel text-vault-primary">RESEÑAS MYGAMEVAULT</h2>
         <form onSubmit={submitReview} className="mb-6 space-y-3">
           <div className="flex flex-wrap items-center gap-2 font-mono-custom text-xs text-vault-muted">

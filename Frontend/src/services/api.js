@@ -63,6 +63,13 @@ export async function getDiscoverGame(gameId) {
   return payload;
 }
 
+export async function getGameMedia(gameId, resource) {
+  const response = await fetch(`${API_URL}/api/games/discover/${encodeURIComponent(gameId)}/${resource}`);
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+  return payload.results ?? [];
+}
+
 export async function createReview({ externalId, content }) {
   const response = await fetch(`${API_URL}/api/reviews`, {
     method: "POST",
