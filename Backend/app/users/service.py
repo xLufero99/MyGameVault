@@ -10,11 +10,12 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.security import create_access_token, hash_password, verify_password
+from app.games.models import Game, Genre, games_genres
 from app.lists.models import GameListStatus, UserGameList
 from app.ratings.models import Rating
 from app.reviews.models import Review
@@ -126,9 +127,20 @@ def delete_user_account(session: Session, user: User) -> None:
     UserService(UserRepository(session)).delete_account(user)
 
 
-def get_user_stats(session: Session, user_id: uuid.UUID) -> dict[str, int]:
+def get_user_stats(session: Session, user_id: uuid.UUID) -> dict[str, int | str | None]:
     def count(query) -> int:
         return int(session.scalar(query) or 0)
+
+    favorite_genre = session.execute(
+        select(Genre.name)
+        .join(games_genres, games_genres.c.genre_id == Genre.id)
+        .join(Game, Game.id == games_genres.c.game_id)
+        .join(UserGameList, UserGameList.game_id == Game.id)
+        .where(UserGameList.user_id == user_id)
+        .group_by(Genre.id, Genre.name)
+        .order_by(desc(func.count(UserGameList.id)), Genre.name)
+        .limit(1)
+    ).scalar_one_or_none()
 
     return {
         "library_count": count(
@@ -155,4 +167,5 @@ def get_user_stats(session: Session, user_id: uuid.UUID) -> dict[str, int]:
             .select_from(Review)
             .where(Review.user_id == user_id, Review.deleted_at.is_(None))
         ),
+        "favorite_genre": favorite_genre,
     }

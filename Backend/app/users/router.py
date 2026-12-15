@@ -67,8 +67,20 @@ def get_profile(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
 
     is_owner = viewer is not None and viewer.id == profile.id
-    if is_owner or profile.profile_visibility.value == "public":
+    if is_owner:
         return UserProfileRead.model_validate(profile)
+
+    # Nunca exponemos el email de otro usuario, ni siquiera en perfiles públicos.
+    # El esquema público conserva solo los campos seguros para el frontend.
+    if profile.profile_visibility.value == "public":
+        return UserProfileRead(
+            id=profile.id,
+            username=profile.username,
+            avatar_url=profile.avatar_url,
+            bio=profile.bio,
+            profile_visibility=profile.profile_visibility,
+            created_at=profile.created_at,
+        )
 
     return UserProfileRead(
         id=profile.id,
