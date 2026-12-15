@@ -17,6 +17,14 @@ from app.games.service import ensure_game_from_rawg
 router = APIRouter(prefix="/lists", tags=["library"])
 
 
+def _read_entry(entry: UserGameList) -> UserGameListRead:
+    result = UserGameListRead.model_validate(entry)
+    if entry.game is None:
+        return result
+    external_id = int(entry.game.external_id) if entry.game.external_id and entry.game.external_id.isdigit() else None
+    return result.model_copy(update={"external_id": external_id, "title": entry.game.title, "year": entry.game.year})
+
+
 @router.post("", response_model=UserGameListRead, status_code=status.HTTP_201_CREATED)
 def add_game(
     payload: UserGameListCreate,
@@ -37,8 +45,8 @@ def add_game(
 @router.get("", response_model=list[UserGameListRead])
 def list_library(
     user: User = Depends(require_user), session: Session = Depends(get_db)
-) -> list[UserGameList]:
-    return UserGameListRepository(session).list_for_user(user.id)
+) -> list[UserGameListRead]:
+    return [_read_entry(entry) for entry in UserGameListRepository(session).list_for_user(user.id)]
 
 
 @router.patch("/{entry_id}", response_model=UserGameListRead)
