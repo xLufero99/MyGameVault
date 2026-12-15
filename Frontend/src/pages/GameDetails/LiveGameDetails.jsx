@@ -57,7 +57,13 @@ export default function LiveGameDetails() {
       <div className="mt-6 grid gap-8 md:grid-cols-[260px_1fr]">
         <img src={game.background_image} alt={`Portada de ${game.name}`} className="aspect-[3/4] w-full object-cover border border-vault-border" />
         <div>
-          <h1 className="text-3xl font-bold text-vault-text">{game.name}</h1>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <h1 className="text-3xl font-bold text-vault-text">{game.name}</h1>
+            <div className="shrink-0">
+              <button type="button" onClick={saveToLibrary} className="border border-vault-primary px-4 py-3 font-mono-custom text-xs text-vault-primary hover:bg-vault-primary hover:text-vault-bg">+ AÑADIR A MI BIBLIOTECA</button>
+              {libraryMessage && <p className="mt-2 text-xs text-vault-green">{libraryMessage}</p>}
+            </div>
+          </div>
           <p className="mt-3 text-vault-muted">{game.description_raw || "Sin descripción disponible."}</p>
           <div className="mt-5 flex flex-wrap gap-2 text-xs font-mono-custom">
             {[...genres, ...platforms].map((item) => <span key={item} className="border border-vault-border px-2 py-1 text-vault-muted">{item}</span>)}
