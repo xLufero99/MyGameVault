@@ -10,6 +10,7 @@ from app.core.db import get_db
 from app.core.dependencies import require_admin
 from app.games.models import Game, Genre, Platform
 from app.games.rawg import get_rawg_game, get_rawg_resource, search_rawg_games
+from app.games.youtube import get_cached_or_search
 from app.games.repository import GameRepository
 from app.games.schemas import (
     ExternalGameRead,
@@ -76,6 +77,12 @@ def discover_game_screenshots(game_id: int) -> dict:
 @router.get("/discover/{game_id}/movies")
 def discover_game_movies(game_id: int) -> dict:
     return get_rawg_resource(game_id, "movies")
+
+
+@router.get("/discover/{game_id}/youtube-videos")
+def discover_game_youtube_videos(game_id: int, session: Session = Depends(get_db)) -> dict:
+    game = get_rawg_game(game_id)
+    return {"results": get_cached_or_search(session, game_id, game.get("name", "video game"))}
 
 
 @router.get("", response_model=GameCatalogResponse)

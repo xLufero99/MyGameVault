@@ -30,7 +30,7 @@ export default function LiveGameDetails() {
       .then(([data, existingReviews]) => { if (active) { setGame(data); setReviews(existingReviews); } })
       .catch((e) => active && setError(e.message))
       .finally(() => active && setLoading(false));
-    Promise.allSettled([getGameMedia(id, "screenshots"), getGameMedia(id, "movies")])
+    Promise.allSettled([getGameMedia(id, "screenshots"), getGameMedia(id, "youtube-videos")])
       .then(([screenshotsResult, moviesResult]) => {
         if (!active) return;
         if (screenshotsResult.status === "fulfilled") setScreenshots(screenshotsResult.value);
@@ -64,7 +64,7 @@ export default function LiveGameDetails() {
   if (!game) return <div className="p-10 text-center font-mono-custom text-vault-red">{error || "Juego no encontrado"}</div>;
   const genres = (game.genres || []).map((item) => item.name);
   const platforms = (game.platforms || []).map((item) => item.platform?.name).filter(Boolean);
-  const getMovieUrl = (movie) => movie.data?.max || movie.data?.["1080"] || movie.data?.["720"] || movie.data?.["480"] || movie.data?.["360"] || "";
+  const getMovieUrl = (movie) => movie.embed_url || "";
   const gameplayKeywords = /gameplay|walkthrough|playthrough|game play/i;
   const selectedMovies = movies.reduce((selected, movie) => {
     const isGameplay = gameplayKeywords.test(movie.name || "");
@@ -109,7 +109,7 @@ export default function LiveGameDetails() {
               const movieUrl = getMovieUrl(movie);
               return <div key={movie.id} className="border border-vault-border bg-vault-card p-3">
                 <p className="mb-2 text-sm text-vault-cyan">▶ {movie.name || "Trailer"}</p>
-                {movieUrl ? <video controls preload="metadata" poster={movie.preview} className="w-full"><source src={movieUrl} /></video> : movie.preview ? <a href={movie.preview} target="_blank" rel="noreferrer" className="text-sm text-vault-primary underline">VER PREVISUALIZACIÓN</a> : <p className="text-sm text-vault-muted">RAWG no proporcionó un archivo reproducible.</p>}
+                {movieUrl ? <iframe title={movie.name || "Vídeo de YouTube"} src={movieUrl} className="aspect-video w-full" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /> : <p className="text-sm text-vault-muted">No se encontró un vídeo reproducible.</p>}
               </div>;
             })}
           </div>
