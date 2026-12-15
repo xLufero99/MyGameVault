@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     allowed_origins: str = "http://localhost:5173"
     rawg_api_key: str | None = None
     rawg_api_url: str = "https://api.rawg.io/api"
+    youtube_api_key: str | None = None
 
     @property
     def database_url(self) -> str:
