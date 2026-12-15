@@ -24,6 +24,9 @@ class UserGameListRead(UserGameListBase):
 
     id: uuid.UUID
     updated_at: datetime
+    external_id: int | None = None
+    title: str | None = None
+    year: int | None = None
 
 
 class UserGameListCreate(BaseModel):

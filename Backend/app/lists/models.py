@@ -17,7 +17,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
 
@@ -62,6 +62,8 @@ class UserGameList(Base):
         server_default=func.now(),
         onupdate=func.now(),
     )
+
+    game = relationship("Game")
 
     # BR-12: end_date >= start_date (si ambas existen) — garantizado por CHECK
     # (ck_user_game_list_date_order).

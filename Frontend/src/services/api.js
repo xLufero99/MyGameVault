@@ -135,3 +135,14 @@ export async function deleteFromLibrary(entryId) {
   const response = await fetch(`${API_URL}/api/lists/${entryId}`, { method: "DELETE", headers: { Authorization: `Bearer ${getStoredAccessToken()}` } });
   if (!response.ok) { const payload = await response.json().catch(() => ({})); throw new Error(payload.detail ?? `Error HTTP: ${response.status}`); }
 }
+
+export async function updateLibraryEntry(entryId, changes) {
+  const response = await fetch(`${API_URL}/api/lists/${entryId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getStoredAccessToken()}` },
+    body: JSON.stringify(changes),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+  return payload;
+}
