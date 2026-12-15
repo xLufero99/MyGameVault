@@ -72,8 +72,6 @@ export default function LiveGameDetails() {
             <div className="border border-vault-cyan bg-vault-card p-4"><p className="text-xs text-vault-cyan">VALORACIÓN GENERAL · RAWG</p><strong className="text-2xl text-vault-text">{game.rating || "—"}/5</strong><p className="text-xs text-vault-muted">{game.ratings_count || 0} votos externos</p></div>
             <div className="border border-vault-primary bg-vault-card p-4"><p className="text-xs text-vault-primary">COMUNIDAD MYGAMEVAULT</p><strong className="text-2xl text-vault-text">AÚN SIN VALORACIONES</strong><p className="text-xs text-vault-muted">Sé la primera persona en reseñarlo.</p></div>
           </div>
-          <button type="button" onClick={saveToLibrary} className="mt-5 border border-vault-primary px-4 py-3 font-mono-custom text-xs text-vault-primary hover:bg-vault-primary hover:text-vault-bg">+ AÑADIR A MI BIBLIOTECA</button>
-          {libraryMessage && <p className="mt-2 text-xs text-vault-green">{libraryMessage}</p>}
         </div>
       </div>
       <section className="mt-10 max-w-3xl">
