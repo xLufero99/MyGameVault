@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -36,7 +37,11 @@ def _search(query: str) -> dict:
 
 def _tokens(value: str) -> set[str]:
     normalized = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode().lower()
-    return {token for token in re.findall(r"[a-z0-9]+", normalized) if len(token) > 2}
+    stop_words = {"the", "and", "for", "with", "del", "los", "las", "una", "uno"}
+    return {
+        token for token in re.findall(r"[a-z0-9]+", normalized)
+        if len(token) > 2 and token not in stop_words
+    }
 
 
 def _belongs_to_game(video_title: str, game_title: str) -> bool:
@@ -44,8 +49,7 @@ def _belongs_to_game(video_title: str, game_title: str) -> bool:
     if not game_tokens:
         return False
     matches = _tokens(video_title) & game_tokens
-    required = 1 if len(game_tokens) == 1 else max(2, round(len(game_tokens) * 0.6))
-    return len(matches) >= required
+    return matches == game_tokens
 
 
 def get_cached_or_search(session: Session, external_game_id: int, game_title: str) -> list[dict]:
@@ -57,7 +61,7 @@ def get_cached_or_search(session: Session, external_game_id: int, game_title: st
     cached = [video for video in cached if video not in invalid_cached]
     found: list[GameVideo] = list(cached)
     existing_types = {video.video_type for video in cached}
-    for video_type, suffix in (("trailer", "trailer español"), ("gameplay", "gameplay español") ):
+    for video_type, suffix in (("trailer", "trailer español oficial"), ("gameplay", "gameplay español")):
         if video_type in existing_types:
             continue
         results = _search(f'"{game_title}" {suffix}').get("items", [])
@@ -82,7 +86,14 @@ def get_cached_or_search(session: Session, external_game_id: int, game_title: st
         )
         session.add(video)
         found.append(video)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # Dos visitas pueden descubrir el mismo juego al mismo tiempo. La
+        # primera crea la fila y la segunda choca con la constraint única;
+        # en ese caso usamos el resultado que ya quedó guardado.
+        session.rollback()
+        found = list(session.query(GameVideo).filter(GameVideo.external_game_id == external_id).all())
     return [_serialize(video) for video in found]
 
 
