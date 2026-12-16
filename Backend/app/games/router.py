@@ -39,8 +39,9 @@ def discover_games(
     genre: str | None = Query(default=None, max_length=50),
     platform: str | None = Query(default=None, max_length=50),
     year: int | None = Query(default=None, ge=1950, le=2100),
+    ordering: str | None = Query(default=None, pattern="^(-rating|-released|-added)$"),
 ) -> ExternalGameResponse:
-    data = search_rawg_games(search, page, size, genre, platform, year)
+    data = search_rawg_games(search, page, size, genre, platform, year, ordering)
     items = []
     for game in data.get("results", []):
         released = game.get("released")
@@ -52,8 +53,16 @@ def discover_games(
                 year=int(released[:4]) if released and released[:4].isdigit() else None,
                 cover=game.get("background_image"),
                 rating=game.get("rating") or 0.0,
-                platforms=[item["platform"]["name"] for item in game.get("platforms", [])],
-                genres=[genre["name"] for genre in game.get("genres", [])],
+                platforms=[
+                    item["platform"]["name"]
+                    for item in (game.get("platforms") or [])
+                    if item.get("platform") and item["platform"].get("name")
+                ],
+                genres=[
+                    genre["name"]
+                    for genre in (game.get("genres") or [])
+                    if genre.get("name")
+                ],
             )
         )
     return ExternalGameResponse(

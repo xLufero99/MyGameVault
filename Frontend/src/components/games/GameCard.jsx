@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ScoreBadge } from '../ui/ScoreBar.jsx';
+import { getOptimizedRawgImage } from '../../utils/images.js';
 
 const STATUS_COLORS = {
   playing: 'var(--px-cyan)',
@@ -30,7 +31,7 @@ function CoverFallback({ title }) {
   );
 }
 
-export default function GameCard({ game, showStatus = true }) {
+export default function GameCard({ game, showStatus = true, priority = false, scoreMax = 10 }) {
   const [imageError, setImageError] = useState(false);
 
   if (!game) return null;
@@ -53,11 +54,23 @@ export default function GameCard({ game, showStatus = true }) {
       <div className="relative overflow-hidden bg-vault-card2">
         {hasCover ? (
           <img
-            src={game.cover}
+            src={getOptimizedRawgImage(game.cover)}
             alt={`Portada de ${title}`}
             className="w-full aspect-[3/4] object-cover group-hover:scale-105 transition-transform duration-[400ms]"
-            loading="lazy"
-            onError={() => setImageError(true)}
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : 'auto'}
+            decoding="async"
+            sizes="(min-width: 1024px) 220px, (min-width: 640px) 30vw, 45vw"
+            width="420"
+            height="560"
+            onError={(event) => {
+              if (!event.currentTarget.dataset.original && game.cover) {
+                event.currentTarget.dataset.original = 'true';
+                event.currentTarget.src = game.cover;
+                return;
+              }
+              setImageError(true);
+            }}
           />
         ) : (
           <CoverFallback title={title} />
@@ -66,7 +79,7 @@ export default function GameCard({ game, showStatus = true }) {
         <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-vault-bg to-transparent" aria-hidden="true" />
 
         <div className="absolute top-2 right-2">
-          <ScoreBadge score={game.score} size="xs" />
+          <ScoreBadge score={game.score} size="xs" maxScore={scoreMax} />
         </div>
 
         {showStatus && status && statusColor && (
