@@ -48,9 +48,10 @@ const SCORE_BADGE_BACKGROUNDS = {
   neutral: 'var(--px-card2)',
 };
 
-function badgeBackground(score) {
-  if (score >= 8) return SCORE_BADGE_BACKGROUNDS.green;
-  if (score >= 6) return SCORE_BADGE_BACKGROUNDS.yellow;
+function badgeBackground(score, maxScore) {
+  const ratio = score / maxScore;
+  if (ratio >= 0.8) return SCORE_BADGE_BACKGROUNDS.green;
+  if (ratio >= 0.6) return SCORE_BADGE_BACKGROUNDS.yellow;
   return SCORE_BADGE_BACKGROUNDS.red;
 }
 
@@ -61,22 +62,29 @@ const SCORE_BADGE_SIZES = {
   lg: 'text-2xl px-4 py-2',
 };
 
-export function ScoreBadge({ score, size = 'sm' }) {
-  const valid = isValidScore(score);
+export function ScoreBadge({ score, size = 'sm', maxScore = 10 }) {
+  const valid = isValidScore(score) && score <= maxScore;
   const color = scoreColor(score);
-  const background = valid ? badgeBackground(score) : SCORE_BADGE_BACKGROUNDS.neutral;
+  const normalizedColor = valid
+    ? score >= maxScore * 0.8
+      ? 'var(--px-green)'
+      : score >= maxScore * 0.6
+        ? 'var(--px-yellow)'
+        : 'var(--px-red)'
+    : color;
+  const background = valid ? badgeBackground(score, maxScore) : SCORE_BADGE_BACKGROUNDS.neutral;
   const sz = SCORE_BADGE_SIZES[size] || SCORE_BADGE_SIZES.sm;
   const label = valid ? score.toFixed(1) : '—';
-  const ariaLabel = valid ? `Puntuación ${label} sobre 10` : 'Sin puntuación';
+  const ariaLabel = valid ? `Puntuación ${label} sobre ${maxScore}` : 'Sin puntuación';
 
   return (
     <span
       className={`font-mono-custom font-bold border ${sz} leading-none inline-block`}
       style={{
-        color,
+        color: normalizedColor,
         background,
-        borderColor: color,
-        boxShadow: valid ? shadowWithAlpha(color, 31) : 'none',
+        borderColor: normalizedColor,
+        boxShadow: valid ? shadowWithAlpha(normalizedColor, 31) : 'none',
       }}
       role="img"
       aria-label={ariaLabel}

@@ -3,6 +3,7 @@ import GameCard from '../../components/games/GameCard.jsx';
 import { ScoreBadge } from '../../components/ui/ScoreBar.jsx';
 import { useEffect, useState } from 'react';
 import { getDiscoverGames } from '../../services/api.js';
+import { getOptimizedRawgImage } from '../../utils/images.js';
 
 const SORT_OPTIONS = [
   { value: 'score', label: 'SCORE' },
@@ -13,6 +14,7 @@ const SORT_OPTIONS = [
 
 const GENRE_OPTIONS = ['Action', 'Adventure', 'Indie', 'Platformer', 'Puzzle', 'RPG', 'Shooter', 'Strategy'];
 const PLATFORM_OPTIONS = ['Android', 'iOS', 'PC', 'Linux', 'macOS', 'Nintendo Switch', 'PlayStation 4', 'PlayStation 5', 'Xbox One', 'Xbox Series'];
+const discoverCache = new Map();
 
 function getParam(searchParams, key) {
   const value = searchParams.get(key);
@@ -31,33 +33,68 @@ function Games() {
   const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
   const genreParam = getParam(searchParams, 'genre');
   const platformParam = getParam(searchParams, 'platform');
-  const yearParam = getParam(searchParams, 'year');
+  // El catálogo inicia con novedades del año actual, pero una búsqueda debe
+  // poder encontrar juegos de cualquier año.
+  const selectedYearParam = getParam(searchParams, 'year');
+  const yearParam = selectedYearParam || (query.trim() ? '' : String(new Date().getFullYear()));
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    const cacheKey = JSON.stringify({ query, page, genreParam, platformParam, yearParam });
+    const cached = discoverCache.get(cacheKey);
+
+    if (cached) {
+      setCatalogMeta(cached.meta);
+      setGames(cached.games);
+      setLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
     setLoading(true);
     setLoadError('');
-    getDiscoverGames({ search: query, page, size: 40, genre: genreParam, platform: platformParam, year: yearParam })
-      .then((data) => {
-        if (!active) return;
-        setCatalogMeta({ total: data.total ?? 0, page: data.page ?? page, pages: Math.max(1, Math.ceil((data.total ?? 0) / (data.size ?? 20))) });
-        setGames(data.items.map((game) => ({
-          id: game.external_id,
-          title: game.title,
-          cover: game.cover,
-          genre: game.genres,
-          platform: game.platforms,
-          developer: 'RAWG',
-          year: game.year ?? 0,
-          score: game.rating,
-          members: 0,
-        })));
+    const timer = window.setTimeout(() => {
+      getDiscoverGames({
+        search: query,
+        page,
+        size: 24,
+        genre: genreParam,
+        platform: platformParam,
+        year: yearParam,
+        // RAWG ordena por relevancia cuando buscamos; el catálogo general usa rating.
+        ordering: query.trim() ? '' : '-rating',
+        signal: controller.signal,
       })
-      .catch((reason) => active && setLoadError(reason.message))
-      .finally(() => active && setLoading(false));
+        .then((data) => {
+          if (!active) return;
+          const meta = { total: data.total ?? 0, page: data.page ?? page, pages: Math.max(1, Math.ceil((data.total ?? 0) / (data.size ?? 20))) };
+          const nextGames = data.items.map((game) => ({
+            id: game.external_id,
+            title: game.title,
+            cover: game.cover,
+            genre: game.genres,
+            platform: game.platforms,
+            developer: 'RAWG',
+            year: game.year ?? 0,
+            score: game.rating,
+            members: 0,
+          }));
+          discoverCache.set(cacheKey, { meta, games: nextGames });
+          setCatalogMeta(meta);
+          setGames(nextGames);
+        })
+        .catch((reason) => {
+          if (active && reason.name !== 'AbortError') setLoadError(reason.message);
+        })
+        .finally(() => active && setLoading(false));
+    }, 350);
 
     return () => {
       active = false;
+      window.clearTimeout(timer);
+      controller.abort();
     };
   }, [query, page, genreParam, platformParam, yearParam]);
 
@@ -81,7 +118,8 @@ function Games() {
   const normalizedQuery = query.trim().toLowerCase();
 
   const filteredGames = games.filter((game) => {
-    if (normalizedQuery && !game.title.toLowerCase().includes(normalizedQuery)) return false;
+    // La búsqueda ya la realiza RAWG en el backend. No la repetimos aquí con
+    // una coincidencia literal, porque RAWG puede devolver títulos alternos.
     if (game.score < minScore) return false;
     return true;
   });
@@ -149,7 +187,22 @@ function Games() {
   return (
     <div className="animate-fade max-w-7xl mx-auto px-4 py-10">
       <h1 className="sr-only">Catálogo de juegos</h1>
-      {loading && <p className="mb-6 text-vault-muted font-mono-custom">CARGANDO DATOS DE RAWG...</p>}
+      {loading && games.length === 0 && (
+        <div className="mb-8 border border-vault-primary bg-vault-card p-6 text-center shadow-card-hover" role="status" aria-live="polite">
+          <div className="mb-3 font-pixel text-vault-primary" style={{ fontSize: '0.8rem', letterSpacing: '0.1em' }}>
+            &gt; SINCRONIZANDO ÚLTIMOS DATOS...
+          </div>
+          <div className="mx-auto h-2 max-w-md overflow-hidden border border-vault-border bg-vault-card2" aria-hidden="true">
+            <div className="h-full w-1/3 animate-pulse bg-vault-primary shadow-[0_0_10px_var(--px-primary)]" />
+          </div>
+          <p className="mt-3 text-xs text-vault-muted font-mono-custom">CONSULTANDO EL CATÁLOGO DE JUEGOS</p>
+        </div>
+      )}
+      {loading && games.length > 0 && (
+        <p className="mb-6 text-vault-muted font-mono-custom" role="status" aria-live="polite">
+          &gt; ACTUALIZANDO CATÁLOGO...
+        </p>
+      )}
       {loadError && (
         <p className="mb-6 border border-vault-red p-4 text-vault-red font-mono-custom">
           ERROR AL CARGAR EL CATÁLOGO: {loadError}
@@ -369,8 +422,8 @@ function Games() {
 
           {viewMode === 'grid' && results.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-              {results.map((game) => (
-                <GameCard key={game.id} game={game} />
+                {results.map((game, index) => (
+                  <GameCard key={game.id} game={game} priority={index < 12} scoreMax={5} />
               ))}
             </div>
           )}
@@ -386,7 +439,7 @@ function Games() {
                   <span className="w-6 text-xs text-right shrink-0 text-vault-muted font-mono-custom" style={{ fontSize: '0.65rem' }}>
                     {index + 1}
                   </span>
-                  <img src={game.cover} alt={`Portada de ${game.title}`} className="w-10 h-14 object-cover border border-vault-border shrink-0" loading="lazy" />
+                  <img src={getOptimizedRawgImage(game.cover, '160x220')} alt={`Portada de ${game.title}`} className="h-14 w-10 object-cover border border-vault-border shrink-0" loading="lazy" decoding="async" sizes="40px" width="160" height="220" onError={(event) => { if (!event.currentTarget.dataset.original && game.cover) { event.currentTarget.dataset.original = 'true'; event.currentTarget.src = game.cover; } }} />
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-sm text-vault-text truncate hover:text-vault-primary">{game.title}</div>
                     <div className="text-xs mt-0.5 text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>
@@ -399,7 +452,7 @@ function Games() {
                         {platform}
                       </span>
                     ))}
-                    <ScoreBadge score={game.score} size="xs" />
+                    <ScoreBadge score={game.score} size="xs" maxScore={5} />
                   </div>
                 </Link>
               ))}
