@@ -73,6 +73,8 @@ class ExternalGameRead(BaseModel):
     year: int | None = None
     cover: str | None = None
     rating: float = 0.0
+    ratings_count: int = 0
+    added: int = 0
     platforms: list[str] = Field(default_factory=list)
     genres: list[str] = Field(default_factory=list)
 

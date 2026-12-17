@@ -53,6 +53,8 @@ def discover_games(
                 year=int(released[:4]) if released and released[:4].isdigit() else None,
                 cover=game.get("background_image"),
                 rating=game.get("rating") or 0.0,
+                ratings_count=game.get("ratings_count") or 0,
+                added=game.get("added") or 0,
                 platforms=[
                     item["platform"]["name"]
                     for item in (game.get("platforms") or [])

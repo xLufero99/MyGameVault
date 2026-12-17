@@ -51,10 +51,6 @@ def search_rawg_games(
         query["ordering"] = ordering
     if search:
         query["search"] = search
-    elif ordering == "-rating":
-        # Evita que juegos de nicho con uno o dos votos perfectos dominen
-        # el catálogo general. Las búsquedas concretas no usan este filtro.
-        query["metacritic"] = "85,100"
     if genre:
         query["genres"] = genre.strip().lower().replace(" ", "-")
     if platform:
