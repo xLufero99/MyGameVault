@@ -136,7 +136,7 @@ def public_library(
         .offset((page - 1) * size).limit(size)
     ).all()
     counts = {
-        "playing": 0, "completed": 0, "plan_to_play": 0,
+        "playing": 0, "completed": 0, "plan_to_play": 0, "pending": 0,
         "on_hold": 0, "dropped": 0, "favorites": 0,
     }
     all_rows = session.scalars(base).all()

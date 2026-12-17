@@ -95,6 +95,7 @@ class PublicLibraryCounts(BaseModel):
     playing: int = 0
     completed: int = 0
     plan_to_play: int = 0
+    pending: int = 0
     on_hold: int = 0
     dropped: int = 0
     favorites: int = 0

@@ -25,6 +25,8 @@ export default function LiveGameDetails() {
   const [selectedScreenshot, setSelectedScreenshot] = useState(null);
   const [libraryMessage, setLibraryMessage] = useState("");
   const [libraryEntry, setLibraryEntry] = useState(null);
+  const [showLibraryStatus, setShowLibraryStatus] = useState(false);
+  const [selectedStatus, setSelectedStatus] = useState("plan_to_play");
 
   useEffect(() => {
     let active = true;
@@ -66,7 +68,14 @@ export default function LiveGameDetails() {
 
   async function saveToLibrary() {
     if (!isAuthenticated) return navigate("/login", { state: { from: `/games/${id}` } });
-    try { const entry = await addToLibrary({ externalId: id }); setLibraryEntry(entry); setLibraryMessage("AÑADIDO A TU BIBLIOTECA"); } catch (e) { setError(e.message); }
+    setShowLibraryStatus(true);
+  }
+
+  async function confirmLibraryStatus() {
+    try {
+      const entry = await addToLibrary({ externalId: id, status: selectedStatus });
+      setLibraryEntry(entry); setShowLibraryStatus(false); setLibraryMessage("AÑADIDO A TU BIBLIOTECA");
+    } catch (e) { setError(e.message); }
   }
 
   if (loading) return <div className="p-10 text-center font-mono-custom text-vault-muted">CARGANDO JUEGO...</div>;
@@ -94,6 +103,20 @@ export default function LiveGameDetails() {
             <div className="shrink-0">
               <button type="button" onClick={saveToLibrary} disabled={Boolean(libraryEntry)} className={`border px-4 py-3 font-mono-custom text-xs ${libraryEntry ? "cursor-default border-vault-green text-vault-green" : "border-vault-primary text-vault-primary hover:bg-vault-primary hover:text-vault-bg"}`}>{libraryEntry ? "✓ YA ESTÁ EN TU BIBLIOTECA" : "+ AÑADIR A MI BIBLIOTECA"}</button>
               {libraryMessage && <p className="mt-2 text-xs text-vault-green">{libraryMessage}</p>}
+              {showLibraryStatus && <div className="mt-3 border border-vault-primary bg-vault-card p-4">
+                <p className="mb-3 font-pixel text-xs text-vault-primary">ELIGE EL ESTADO DEL JUEGO</p>
+                <select value={selectedStatus} onChange={(event) => setSelectedStatus(event.target.value)} className="mb-3 w-full border border-vault-border bg-vault-bg px-3 py-2 text-xs text-vault-text">
+                  <option value="plan_to_play">POR JUGAR</option>
+                  <option value="playing">JUGANDO</option>
+                  <option value="completed">COMPLETADO</option>
+                  <option value="on_hold">EN PAUSA</option>
+                  <option value="dropped">ABANDONADO</option><option value="pending">PENDIENTE</option>
+                </select>
+                <div className="flex gap-2">
+                  <button type="button" onClick={confirmLibraryStatus} className="border border-vault-primary px-3 py-2 text-xs text-vault-primary hover:bg-vault-primary hover:text-vault-bg">AÑADIR</button>
+                  <button type="button" onClick={() => setShowLibraryStatus(false)} className="border border-vault-border px-3 py-2 text-xs text-vault-muted">CANCELAR</button>
+                </div>
+              </div>}
             </div>
           </div>
           <p className="mt-3 text-vault-muted">{game.description_raw || "Sin descripción disponible."}</p>

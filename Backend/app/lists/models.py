@@ -32,6 +32,7 @@ class GameListStatus(str, enum.Enum):
     ON_HOLD = "on_hold"
     DROPPED = "dropped"
     PLAN_TO_PLAY = "plan_to_play"
+    PENDING = "pending"
 
 
 class UserGameList(Base):
