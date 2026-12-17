@@ -22,15 +22,19 @@ function formatMembers(n) {
   return String(n);
 }
 
+function gameWeight(votes, minimumVotes) {
+  return votes / (votes + minimumVotes);
+}
+
 function Home({ isLoggedIn = false }) {
   const [liveGames, setLiveGames] = useState([]);
+  const [rankingGames, setRankingGames] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const currentYear = new Date().getFullYear();
     const recentYears = [currentYear, currentYear - 1, currentYear - 2];
-    Promise.all(recentYears.map((year) => getDiscoverGames({ year, size: 40, ordering: '-added' })))
-      .then((responses) => setLiveGames(responses.flatMap((data) => data.items).map((game) => ({
+    const mapGame = (game) => ({
           id: game.external_id,
           title: game.title,
           cover: game.cover,
@@ -39,9 +43,18 @@ function Home({ isLoggedIn = false }) {
           developer: 'RAWG',
           year: game.year ?? 0,
           score: game.rating,
+          ratingsCount: game.ratings_count || game.added || 0,
           members: 0,
           description: 'Descubre información, géneros y plataformas de este videojuego.',
-        }))))
+        });
+    Promise.all([
+      Promise.all(recentYears.map((year) => getDiscoverGames({ year, size: 40, ordering: '-added' }))),
+      getDiscoverGames({ size: 40, ordering: '-added' }),
+    ])
+      .then(([recentResponses, rankingResponse]) => {
+        setLiveGames(recentResponses.flatMap((data) => data.items).map(mapGame));
+        setRankingGames(rankingResponse.items.map(mapGame));
+      })
       .catch(() => setLiveGames([]))
       .finally(() => setLoading(false));
   }, []);
@@ -49,7 +62,20 @@ function Home({ isLoggedIn = false }) {
   // Inicio prioriza juegos conocidos y recientes; solo se excluyen los que
   // todavía no tienen ninguna valoración en RAWG.
   const catalogGames = liveGames.filter((game) => Number.isFinite(game.score) && game.score > 0);
-  const top10 = catalogGames.slice(0, 10);
+  const top10 = rankingGames
+    .filter((game) => Number.isFinite(game.score) && game.score > 0 && game.ratingsCount >= 100)
+    .sort((a, b) => {
+      // Bayesian ranking: combina nota y volumen para que una muestra pequeña
+      // no supere a juegos con miles de valoraciones.
+      const prior = 3.8;
+      const minimumVotes = 5000;
+      const rankingA = (gameWeight(a.ratingsCount, minimumVotes) * a.score)
+        + ((1 - gameWeight(a.ratingsCount, minimumVotes)) * prior);
+      const rankingB = (gameWeight(b.ratingsCount, minimumVotes) * b.score)
+        + ((1 - gameWeight(b.ratingsCount, minimumVotes)) * prior);
+      return rankingB - rankingA;
+    })
+    .slice(0, 10);
   const featured = catalogGames[0];
   const gridGames = catalogGames.slice(0, 6);
   const topGames = top10;

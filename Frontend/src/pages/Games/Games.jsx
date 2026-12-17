@@ -6,7 +6,6 @@ import { getDiscoverGames } from '../../services/api.js';
 import { getOptimizedRawgImage } from '../../utils/images.js';
 
 const SORT_OPTIONS = [
-  { value: 'popular', label: 'MÁS JUGADOS' },
   { value: 'score', label: 'SCORE' },
   { value: 'year', label: 'AÑO' },
   { value: 'members', label: 'MIEMBROS' },
@@ -34,8 +33,7 @@ function Games() {
   const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
   const genreParam = getParam(searchParams, 'genre');
   const platformParam = getParam(searchParams, 'platform');
-  // Explorar muestra popularidad general; el año solo se aplica si el usuario
-  // lo selecciona explícitamente. Las búsquedas siguen buscando cualquier año.
+  // El año solo se aplica cuando el usuario lo selecciona manualmente.
   const selectedYearParam = getParam(searchParams, 'year');
   const yearParam = selectedYearParam;
 
@@ -57,21 +55,26 @@ function Games() {
     setLoading(true);
     setLoadError('');
     const timer = window.setTimeout(() => {
-      getDiscoverGames({
+      const currentYear = new Date().getFullYear();
+      const requests = query.trim()
+        ? [{ page, year: yearParam }]
+        : [currentYear, currentYear - 1, currentYear - 2].map((year) => ({ page: 1, year: String(year) }));
+      Promise.all(requests.map(({ page: requestedPage, year: requestedYear }) => getDiscoverGames({
         search: query,
-        page,
-        size: 24,
+        page: requestedPage,
+        size: 40,
         genre: genreParam,
         platform: platformParam,
-        year: yearParam,
-        // RAWG ordena búsquedas por relevancia y Explorar por mejor valoración.
+        year: requestedYear,
+        // RAWG ordena búsquedas por relevancia y cada año por mejor rating.
         ordering: query.trim() ? '' : '-rating',
         signal: controller.signal,
-      })
-        .then((data) => {
+      })))
+        .then((responses) => {
           if (!active) return;
+          const data = responses[0];
           const meta = { total: data.total ?? 0, page: data.page ?? page, pages: Math.max(1, Math.ceil((data.total ?? 0) / (data.size ?? 20))) };
-          const nextGames = data.items.map((game) => ({
+          const nextGames = responses.flatMap((response) => response.items).map((game) => ({
             id: game.external_id,
             title: game.title,
             cover: game.cover,
@@ -80,6 +83,7 @@ function Games() {
             developer: 'RAWG',
             year: game.year ?? 0,
             score: game.rating,
+          ratingsCount: game.ratings_count || game.added || 0,
             members: 0,
           }));
           discoverCache.set(cacheKey, { meta, games: nextGames });
@@ -119,8 +123,7 @@ function Games() {
   const normalizedQuery = query.trim().toLowerCase();
 
   const filteredGames = games.filter((game) => {
-    // La búsqueda ya la realiza RAWG en el backend. No la repetimos aquí con
-    // una coincidencia literal, porque RAWG puede devolver títulos alternos.
+    if (!normalizedQuery && game.score < 3) return false;
     if (game.score < minScore) return false;
     return true;
   });
@@ -131,7 +134,7 @@ function Games() {
     if (sortBy === 'year') return b.year - a.year;
     if (sortBy === 'members') return b.members - a.members;
     return a.title.localeCompare(b.title);
-  });
+  }).slice(0, 24);
 
   function updateParams(changes, options) {
     const next = new URLSearchParams(searchParams);
