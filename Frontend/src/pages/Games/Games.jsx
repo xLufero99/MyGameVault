@@ -6,6 +6,7 @@ import { getDiscoverGames } from '../../services/api.js';
 import { getOptimizedRawgImage } from '../../utils/images.js';
 
 const SORT_OPTIONS = [
+  { value: 'popular', label: 'MÁS JUGADOS' },
   { value: 'score', label: 'SCORE' },
   { value: 'year', label: 'AÑO' },
   { value: 'members', label: 'MIEMBROS' },
@@ -33,10 +34,10 @@ function Games() {
   const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
   const genreParam = getParam(searchParams, 'genre');
   const platformParam = getParam(searchParams, 'platform');
-  // El catálogo inicia con novedades del año actual, pero una búsqueda debe
-  // poder encontrar juegos de cualquier año.
+  // Explorar muestra popularidad general; el año solo se aplica si el usuario
+  // lo selecciona explícitamente. Las búsquedas siguen buscando cualquier año.
   const selectedYearParam = getParam(searchParams, 'year');
-  const yearParam = selectedYearParam || (query.trim() ? '' : String(new Date().getFullYear()));
+  const yearParam = selectedYearParam;
 
   useEffect(() => {
     let active = true;
@@ -63,7 +64,7 @@ function Games() {
         genre: genreParam,
         platform: platformParam,
         year: yearParam,
-        // RAWG ordena por relevancia cuando buscamos; el catálogo general usa rating.
+        // RAWG ordena búsquedas por relevancia y Explorar por mejor valoración.
         ordering: query.trim() ? '' : '-rating',
         signal: controller.signal,
       })
@@ -125,6 +126,7 @@ function Games() {
   });
 
   const results = [...filteredGames].sort((a, b) => {
+    if (sortBy === 'popular') return 0;
     if (sortBy === 'score') return b.score - a.score;
     if (sortBy === 'year') return b.year - a.year;
     if (sortBy === 'members') return b.members - a.members;

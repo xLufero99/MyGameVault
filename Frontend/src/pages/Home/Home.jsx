@@ -29,7 +29,7 @@ function Home({ isLoggedIn = false }) {
   useEffect(() => {
     const currentYear = new Date().getFullYear();
     const recentYears = [currentYear, currentYear - 1, currentYear - 2];
-    Promise.all(recentYears.map((year) => getDiscoverGames({ year, size: 40, ordering: '-rating' })))
+    Promise.all(recentYears.map((year) => getDiscoverGames({ year, size: 40, ordering: '-added' })))
       .then((responses) => setLiveGames(responses.flatMap((data) => data.items).map((game) => ({
           id: game.external_id,
           title: game.title,
@@ -41,16 +41,16 @@ function Home({ isLoggedIn = false }) {
           score: game.rating,
           members: 0,
           description: 'Descubre información, géneros y plataformas de este videojuego.',
-        })).sort((a, b) => b.score - a.score || b.year - a.year)))
+        }))))
       .catch(() => setLiveGames([]))
       .finally(() => setLoading(false));
   }, []);
 
-  // Inicio muestra lanzamientos recientes con una valoración RAWG real;
-  // los juegos sin votos no deben aparecer como si fueran puntuación 0.
+  // Inicio prioriza juegos conocidos y recientes; solo se excluyen los que
+  // todavía no tienen ninguna valoración en RAWG.
   const catalogGames = liveGames.filter((game) => Number.isFinite(game.score) && game.score > 0);
-  const top10 = [...catalogGames].sort((a, b) => b.score - a.score).slice(0, 10);
-  const featured = top10[0];
+  const top10 = catalogGames.slice(0, 10);
+  const featured = catalogGames[0];
   const gridGames = catalogGames.slice(0, 6);
   const topGames = top10;
 
