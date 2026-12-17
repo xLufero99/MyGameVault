@@ -1,9 +1,7 @@
 import { Link } from 'react-router';
 import { useEffect, useState } from 'react';
-import { games } from '../../data/games.js';
 import GameCard from '../../components/games/GameCard.jsx';
 import { ScoreBadge, ScoreBar } from '../../components/ui/ScoreBar.jsx';
-import { scoreColor } from '../../utils/score.js';
 import { getDiscoverGames } from '../../services/api.js';
 
 function SectionTitle({ children }) {
@@ -26,31 +24,51 @@ function formatMembers(n) {
 
 function Home({ isLoggedIn = false }) {
   const [liveGames, setLiveGames] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getDiscoverGames({ size: 20 })
-      .then((data) => setLiveGames(data.items.map((game) => ({
-        id: game.external_id,
-        title: game.title,
-        cover: game.cover,
-        genre: game.genres,
-        platform: game.platforms,
-        developer: 'RAWG',
-        year: game.year ?? 0,
-        score: game.rating,
-        members: 0,
-        description: 'Descubre información, géneros y plataformas de este videojuego.',
-      }))))
-      .catch(() => setLiveGames([]));
+    const currentYear = new Date().getFullYear();
+    const recentYears = [currentYear, currentYear - 1, currentYear - 2];
+    Promise.all(recentYears.map((year) => getDiscoverGames({ year, size: 40, ordering: '-rating' })))
+      .then((responses) => setLiveGames(responses.flatMap((data) => data.items).map((game) => ({
+          id: game.external_id,
+          title: game.title,
+          cover: game.cover,
+          genre: game.genres,
+          platform: game.platforms,
+          developer: 'RAWG',
+          year: game.year ?? 0,
+          score: game.rating,
+          members: 0,
+          description: 'Descubre información, géneros y plataformas de este videojuego.',
+        })).sort((a, b) => b.score - a.score || b.year - a.year)))
+      .catch(() => setLiveGames([]))
+      .finally(() => setLoading(false));
   }, []);
 
-  const catalogGames = liveGames.length > 0 ? liveGames : games;
-  const featured = catalogGames[0];
-  const gridGames = catalogGames.slice(0, 6);
+  // Inicio muestra lanzamientos recientes con una valoración RAWG real;
+  // los juegos sin votos no deben aparecer como si fueran puntuación 0.
+  const catalogGames = liveGames.filter((game) => Number.isFinite(game.score) && game.score > 0);
   const top10 = [...catalogGames].sort((a, b) => b.score - a.score).slice(0, 10);
+  const featured = top10[0];
+  const gridGames = catalogGames.slice(0, 6);
   const topGames = top10;
 
-  if (!featured) return null;
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 py-20 text-center font-mono-custom text-vault-muted" role="status">
+        &gt; SINCRONIZANDO LANZAMIENTOS RECIENTES...
+      </div>
+    );
+  }
+
+  if (!featured) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 py-20 text-center font-mono-custom text-vault-red" role="alert">
+        NO SE PUDIERON CARGAR LOS LANZAMIENTOS RECIENTES.
+      </div>
+    );
+  }
 
   return (
     <div className="animate-fade">
@@ -80,7 +98,7 @@ function Home({ isLoggedIn = false }) {
             </h1>
 
             <div className="flex items-center gap-3 mb-4 flex-wrap">
-              <ScoreBadge score={featured.score} size="sm" />
+              <ScoreBadge score={featured.score} size="sm" maxScore={5} />
               <span className="font-mono-custom text-vault-muted" style={{ fontSize: '0.7rem' }}>
                 {featured.year}
               </span>
@@ -125,8 +143,8 @@ function Home({ isLoggedIn = false }) {
             <section className="mb-10">
               <SectionTitle>LANZAMIENTOS RECIENTES</SectionTitle>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                {gridGames.map((game) => (
-                  <GameCard key={game.id} game={game} />
+                {gridGames.map((game, index) => (
+                  <GameCard key={game.id} game={game} priority={index < 6} scoreMax={5} />
                 ))}
               </div>
             </section>
@@ -165,7 +183,7 @@ function Home({ isLoggedIn = false }) {
                       </div>
                     </div>
                     <div className="shrink-0 w-32">
-                      <ScoreBar score={game.score} size="sm" />
+                      <ScoreBar score={(game.score / 5) * 10} size="sm" />
                     </div>
                   </Link>
                 ))}
@@ -211,37 +229,8 @@ function Home({ isLoggedIn = false }) {
                     <div className="flex-1 min-w-0">
                       <div className="text-xs text-vault-text truncate font-medium">{game.title}</div>
                     </div>
-                    <span
-                      className="text-xs font-bold shrink-0 font-mono-custom"
-                      style={{ color: scoreColor(game.score) }}
-                    >
-                      {typeof game.score === 'number' ? game.score.toFixed(1) : '—'}
-                    </span>
+                    <ScoreBadge score={game.score} size="xs" maxScore={5} />
                   </Link>
-                ))}
-              </div>
-            </div>
-
-            <div className="border border-vault-border bg-vault-card p-4">
-              <SectionTitle>ESTADÍSTICAS GLOBALES</SectionTitle>
-              <div className="space-y-3">
-                {[
-                  { label: 'JUEGOS EN BD', value: '48,293', color: '#e040fb' },
-                  { label: 'USUARIOS ACTIVOS', value: '1.2M', color: '#00e5ff' },
-                  { label: 'RESEÑAS HOY', value: '3,847', color: '#69ff47' },
-                  { label: 'RESEÑAS TOTALES', value: '9.4M', color: '#ffeb3b' },
-                ].map((stat) => (
-                  <div key={stat.label} className="flex items-center justify-between gap-4">
-                    <span className="text-xs text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>
-                      {stat.label}
-                    </span>
-                    <span
-                      className="font-bold text-sm font-mono-custom"
-                      style={{ color: stat.color, textShadow: `0 0 8px ${stat.color}60` }}
-                    >
-                      {stat.value}
-                    </span>
-                  </div>
                 ))}
               </div>
             </div>
