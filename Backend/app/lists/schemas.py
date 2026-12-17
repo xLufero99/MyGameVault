@@ -27,6 +27,7 @@ class UserGameListRead(UserGameListBase):
     external_id: int | None = None
     title: str | None = None
     year: int | None = None
+    cover_url: str | None = None
 
 
 class UserGameListCreate(BaseModel):

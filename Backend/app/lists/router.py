@@ -22,7 +22,7 @@ def _read_entry(entry: UserGameList) -> UserGameListRead:
     if entry.game is None:
         return result
     external_id = int(entry.game.external_id) if entry.game.external_id and entry.game.external_id.isdigit() else None
-    return result.model_copy(update={"external_id": external_id, "title": entry.game.title, "year": entry.game.year})
+    return result.model_copy(update={"external_id": external_id, "title": entry.game.title, "year": entry.game.year, "cover_url": entry.game.cover_url})
 
 
 @router.post("", response_model=UserGameListRead, status_code=status.HTTP_201_CREATED)
