@@ -1,5 +1,6 @@
 ﻿import { Outlet, useNavigate } from "react-router";
 import { useEffect } from "react";
+import Footer from "./Footer";
 import Navbar from "./Navbar";
 import { useAuth } from "../../hooks/useAuth";
 
@@ -24,14 +25,14 @@ function AppLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-vault-bg">
+    <div className="flex min-h-screen flex-col bg-vault-bg">
       <Navbar
         isLoggedIn={isAuthenticated}
         isAuthLoading={isAuthLoading}
         user={user}
         onLogout={handleLogout}
       />
-      <main className="pt-16">
+      <main className="flex-1 pt-16">
         {authError && (
           <div role="alert" className="border-b border-vault-red/50 bg-vault-red/10 px-4 py-3">
             <div className="mx-auto flex max-w-7xl items-start justify-between gap-3">
@@ -66,6 +67,7 @@ function AppLayout() {
         )}
         <Outlet />
       </main>
+      <Footer />
     </div>
   );
 }
