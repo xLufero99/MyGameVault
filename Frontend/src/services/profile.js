@@ -14,6 +14,19 @@ const STAT_KEYS = [
   "ratings_count",
   "reviews_count",
 ];
+const LIBRARY_STATUS_VALUES = new Set(["playing", "completed", "plan_to_play", "on_hold", "dropped"]);
+const LIBRARY_COUNT_KEYS = [...LIBRARY_STATUS_VALUES, "favorites"];
+
+export const PUBLIC_LIBRARY_CATEGORIES = [
+  { key: "favorites", label: "FAVORITOS", status: null, indicator: "text-vault-yellow", glow: "rgba(255,235,59,0.7)" },
+  { key: "playing", label: "JUGANDO", status: "playing", indicator: "text-vault-cyan", glow: "rgba(0,229,255,0.7)" },
+  { key: "plan_to_play", label: "POR JUGAR", status: "plan_to_play", indicator: "text-vault-primary", glow: "rgba(224,64,251,0.7)" },
+  { key: "completed", label: "COMPLETADOS", status: "completed", indicator: "text-vault-green", glow: "rgba(105,255,71,0.7)" },
+  { key: "on_hold", label: "PAUSADOS", status: "on_hold", indicator: "text-vault-yellow", glow: "rgba(255,235,59,0.7)" },
+  { key: "dropped", label: "ABANDONADOS", status: "dropped", indicator: "text-vault-red", glow: "rgba(255,71,87,0.7)" },
+];
+
+export const PUBLIC_LIBRARY_FILTERS = new Set(["all", ...PUBLIC_LIBRARY_CATEGORIES.map((category) => category.key)]);
 
 export class ProfileApiError extends AuthApiError {
   constructor({
@@ -154,6 +167,54 @@ function validateStats(payload) {
   stats.favorite_genre = favoriteGenre === null ? null : favoriteGenre;
 
   return stats;
+}
+
+function isNonNegativeInteger(value) {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function validatePublicLibrary(payload) {
+  if (!isPlainObject(payload)) throw invalidResponseError();
+  if (!Array.isArray(payload.items)) throw invalidResponseError();
+  if (!isNonNegativeInteger(payload.total) || !isNonNegativeInteger(payload.page) || payload.page < 1) throw invalidResponseError();
+  if (!isNonNegativeInteger(payload.size) || payload.size < 1 || payload.size > 100) throw invalidResponseError();
+  if (!isNonNegativeInteger(payload.pages)) throw invalidResponseError();
+  const expectedPages = payload.total === 0 ? 0 : Math.ceil(payload.total / payload.size);
+  if (payload.pages !== expectedPages) throw invalidResponseError();
+  if (!isPlainObject(payload.counts)) throw invalidResponseError();
+
+  const counts = {};
+  for (const key of LIBRARY_COUNT_KEYS) {
+    if (!isNonNegativeInteger(payload.counts[key])) throw invalidResponseError();
+    counts[key] = payload.counts[key];
+  }
+
+  const items = payload.items.map((item) => {
+    if (!isPlainObject(item)) throw invalidResponseError();
+    if (typeof item.game_id !== "string" || !isValidUserId(item.game_id)) throw invalidResponseError();
+    if (item.external_id !== null && (typeof item.external_id !== "number" || !Number.isInteger(item.external_id) || item.external_id < 1)) throw invalidResponseError();
+    if (typeof item.title !== "string" || !item.title.trim()) throw invalidResponseError();
+    if (!isNullableString(item.cover_url)) throw invalidResponseError();
+    if (typeof item.status !== "string" || !LIBRARY_STATUS_VALUES.has(item.status)) throw invalidResponseError();
+    if (typeof item.favorite !== "boolean") throw invalidResponseError();
+    return {
+      game_id: item.game_id,
+      external_id: item.external_id,
+      title: item.title,
+      cover_url: item.cover_url,
+      status: item.status,
+      favorite: item.favorite,
+    };
+  });
+
+  return {
+    items,
+    total: payload.total,
+    page: payload.page,
+    size: payload.size,
+    pages: payload.pages,
+    counts,
+  };
 }
 
 function fieldFromLoc(loc) {
@@ -357,6 +418,27 @@ export async function getUserStats(userId, { signal } = {}) {
   validateUserId(userId);
   const payload = await requestJson(`/api/users/${encodeURIComponent(userId.trim())}/stats`, { signal });
   return validateStats(payload);
+}
+
+export async function getUserLibrary(userId, { page = 1, size = 24, signal } = {}) {
+  validateUserId(userId);
+  if (!Number.isInteger(page) || page < 1) {
+    throw new ProfileApiError({
+      message: "El número de página no es válido.",
+      status: 422,
+      code: "INVALID_PAGE",
+    });
+  }
+  if (!Number.isInteger(size) || size < 1 || size > 100) {
+    throw new ProfileApiError({
+      message: "El tamaño de página no es válido.",
+      status: 422,
+      code: "INVALID_SIZE",
+    });
+  }
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  const payload = await requestJson(`/api/users/${encodeURIComponent(userId.trim())}/library?${params}`, { signal });
+  return validatePublicLibrary(payload);
 }
 
 export async function updateMyProfile(changes, { signal } = {}) {

@@ -56,11 +56,15 @@ export async function importRawgGame(externalId) {
   return payload;
 }
 
-export async function getDiscoverGame(gameId) {
+export async function getDiscoverGame(gameId, { signal } = {}) {
   if (!API_URL) throw new Error("VITE_API_URL no está definida");
-  const response = await fetch(`${API_URL}/api/games/discover/${encodeURIComponent(gameId)}`);
+  const response = await fetch(`${API_URL}/api/games/discover/${encodeURIComponent(gameId)}`, { signal });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+  if (!response.ok) {
+    const error = new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
   return payload;
 }
 
@@ -118,10 +122,17 @@ export async function getReviewsByExternalId(externalId) {
   return payload;
 }
 
-export async function getLibrary() {
-  const response = await fetch(`${API_URL}/api/lists`, { headers: { Authorization: `Bearer ${getStoredAccessToken()}` } });
+export async function getLibrary({ signal } = {}) {
+  const response = await fetch(`${API_URL}/api/lists`, {
+    headers: { Authorization: `Bearer ${getStoredAccessToken()}` },
+    signal,
+  });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+  if (!response.ok) {
+    const error = new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
   return payload;
 }
 

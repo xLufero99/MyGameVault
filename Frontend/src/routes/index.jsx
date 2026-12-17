@@ -9,6 +9,7 @@ import MyVault from "../pages/MyVault/MyVault";
 import LiveVault from "../pages/MyVault/LiveVault";
 import Profile from "../pages/Profile/Profile";
 import PublicProfile from "../pages/Profile/PublicProfile";
+import PublicLibrary from "../pages/Profile/PublicLibrary";
 import Login from "../pages/Login/Login";
 import Register from "../pages/Register/Register";
 import Admin from "../pages/Admin/Admin";
@@ -23,6 +24,7 @@ const router = createBrowserRouter([
       { path: "games", element: <Games /> },
       { path: "games/:id", element: <LiveGameDetails /> },
       { path: "users/:userId", element: <PublicProfile /> },
+      { path: "users/:userId/library", element: <PublicLibrary /> },
       { path: "login", element: <Login /> },
       { path: "register", element: <Register /> },
       { path: "registro", element: <Navigate to="/register" replace /> },

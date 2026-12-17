@@ -2,6 +2,7 @@
 
 const AUTH_PATHS = new Set(["/login", "/register", "/registro"]);
 const USER_PATH_PATTERN = /^\/users\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const USER_LIBRARY_PATH_PATTERN = /^\/users\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/library$/i;
 
 // Rutas de retorno permitidas tras login. /admin se incluye solo porque la ruta existe hoy.
 const ALLOWED_STATIC_PATHS = new Set(["/", "/home", "/games", "/vault", "/lista", "/profile", "/perfil", "/admin"]);
@@ -17,6 +18,7 @@ function isAllowedPathname(pathname) {
   if (ALLOWED_STATIC_PATHS.has(normalized)) return true;
   if (/^\/games\/[^/]+$/.test(normalized)) return true;
   if (USER_PATH_PATTERN.test(normalized)) return true;
+  if (USER_LIBRARY_PATH_PATTERN.test(normalized)) return true;
   return false;
 }
 
