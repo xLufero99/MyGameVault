@@ -1,8 +1,10 @@
 """Rutas del módulo users."""
 
 import uuid
+from math import ceil
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -11,6 +13,9 @@ from app.core.dependencies import get_optional_current_user, require_user
 from app.users.models import User
 from app.users.repository import UserRepository
 from app.users.schemas import (
+    PublicLibraryCounts,
+    PublicLibraryItem,
+    PublicLibraryResponse,
     TokenResponse,
     UserLogin,
     UserProfileRead,
@@ -19,6 +24,8 @@ from app.users.schemas import (
     UserRegister,
     UserStats,
 )
+from app.lists.models import GameListStatus, UserGameList
+from app.games.models import Game
 from app.users.service import (
     delete_user_account,
     get_user_stats,
@@ -104,6 +111,50 @@ def profile_stats(
     if profile.profile_visibility.value != "public" and not is_owner:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Perfil privado")
     return UserStats(**get_user_stats(session, user_id))
+
+
+@profile_router.get("/{user_id}/library", response_model=PublicLibraryResponse)
+def public_library(
+    user_id: uuid.UUID,
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=24, ge=1, le=100),
+    viewer: User | None = Depends(get_optional_current_user),
+    session: Session = Depends(get_db),
+) -> PublicLibraryResponse:
+    profile = UserRepository(session).get(user_id)
+    if profile is None or profile.deleted_at is not None:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado")
+    is_owner = viewer is not None and viewer.id == profile.id
+    if profile.profile_visibility.value != "public" and not is_owner:
+        raise HTTPException(status_code=403, detail="Perfil privado")
+
+    base = select(UserGameList).where(UserGameList.user_id == user_id)
+    total = session.scalar(select(func.count()).select_from(base.subquery())) or 0
+    rows = session.scalars(
+        base.join(Game, UserGameList.game_id == Game.id)
+        .order_by(UserGameList.updated_at.desc())
+        .offset((page - 1) * size).limit(size)
+    ).all()
+    counts = {
+        "playing": 0, "completed": 0, "plan_to_play": 0,
+        "on_hold": 0, "dropped": 0, "favorites": 0,
+    }
+    all_rows = session.scalars(base).all()
+    for row in all_rows:
+        counts[row.status.value] += 1
+        counts["favorites"] += int(row.favorite)
+    items = []
+    for row in rows:
+        external_id = int(row.game.external_id) if row.game and row.game.external_id and row.game.external_id.isdigit() else None
+        items.append(PublicLibraryItem(
+            game_id=row.game_id,
+            external_id=external_id,
+            title=row.game.title,
+            cover_url=row.game.cover_url,
+            status=row.status.value,
+            favorite=row.favorite,
+        ))
+    return PublicLibraryResponse(items=items, total=total, page=page, size=size, pages=ceil(total / size) if total else 0, counts=PublicLibraryCounts(**counts))
 
 
 @profile_router.patch("/me", response_model=UserRead)

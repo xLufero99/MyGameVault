@@ -80,3 +80,30 @@ class UserStats(BaseModel):
     ratings_count: int = 0
     reviews_count: int = 0
     favorite_genre: str | None = None
+
+
+class PublicLibraryItem(BaseModel):
+    game_id: uuid.UUID
+    external_id: int | None = None
+    title: str
+    cover_url: str | None = None
+    status: str
+    favorite: bool = False
+
+
+class PublicLibraryCounts(BaseModel):
+    playing: int = 0
+    completed: int = 0
+    plan_to_play: int = 0
+    on_hold: int = 0
+    dropped: int = 0
+    favorites: int = 0
+
+
+class PublicLibraryResponse(BaseModel):
+    items: list[PublicLibraryItem]
+    total: int
+    page: int
+    size: int
+    pages: int
+    counts: PublicLibraryCounts

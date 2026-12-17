@@ -73,6 +73,7 @@ class Game(Base):
     external_id: Mapped[str | None] = mapped_column(
         String(100), unique=True
     )  # id en RAWG/IGDB para sync futuro (Phase 2)
+    cover_url: Mapped[str | None] = mapped_column(String(500))
     created_by: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id"), nullable=False
     )  # admin que lo añadió — BR-16

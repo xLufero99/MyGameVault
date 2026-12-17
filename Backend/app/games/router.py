@@ -208,6 +208,7 @@ def import_rawg_game(
         developer=(rawg_game.get("developers") or [{}])[0].get("name"),
         platform_id=platform.id,
         external_id=str(external_id),
+        cover_url=rawg_game.get("background_image"),
         created_by=admin.id,
         platform=platform,
         genres=genres,
