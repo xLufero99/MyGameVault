@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { NavLink, Link } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
 import Avatar from "../profile/Avatar";
-import MusicWidget from './MusicWidget';
 
 const GUEST_NAV_ITEMS = [
   { label: 'INICIO', path: '/home' },
@@ -98,9 +97,6 @@ export default function Navbar({ isLoggedIn, isAuthLoading, onLogout }) {
 
         {/* Right side */}
         <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
-          <div className="mr-12 hidden md:block">
-            <MusicWidget />
-          </div>
           {isAuthLoading ? (
             <span className="shrink-0 whitespace-nowrap text-[0.65rem] font-mono-custom text-vault-muted sm:text-xs" aria-live="polite">
               COMPROBANDO...
