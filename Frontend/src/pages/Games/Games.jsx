@@ -1,9 +1,19 @@
-﻿import { Link, useSearchParams } from 'react-router';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import GameCard from '../../components/games/GameCard.jsx';
+import { ActiveFilterChip, FilterAccordionSection } from '../../components/games/CatalogFilters.jsx';
 import { ScoreBadge } from '../../components/ui/ScoreBar.jsx';
-import { useEffect, useState } from 'react';
 import { getDiscoverGames } from '../../services/api.js';
 import { getOptimizedRawgImage } from '../../utils/images.js';
+import {
+  CATALOG_GENRES,
+  CATALOG_PLATFORM_GROUPS,
+  getGenreLabel,
+  getPlatformLabel,
+  normalizeGenreValue,
+  normalizeSelectedPlatform,
+  serializeGenreParam,
+} from '../../data/catalogFilters.js';
 
 const SORT_OPTIONS = [
   { value: 'score', label: 'SCORE' },
@@ -12,13 +22,58 @@ const SORT_OPTIONS = [
   { value: 'title', label: 'TÍTULO' },
 ];
 
-const GENRE_OPTIONS = ['Action', 'Adventure', 'Indie', 'Platformer', 'Puzzle', 'RPG', 'Shooter', 'Strategy'];
-const PLATFORM_OPTIONS = ['Android', 'iOS', 'PC', 'Linux', 'macOS', 'Nintendo Switch', 'PlayStation 4', 'PlayStation 5', 'Xbox One', 'Xbox Series'];
+const CURRENT_YEAR = new Date().getFullYear();
+const QUICK_YEARS = [CURRENT_YEAR, CURRENT_YEAR - 1, CURRENT_YEAR - 2];
+const MIN_YEAR = 1950;
+const MAX_YEAR = CURRENT_YEAR + 5;
 const discoverCache = new Map();
 
 function getParam(searchParams, key) {
   const value = searchParams.get(key);
   return value ? value : '';
+}
+
+function parseYearParam(value) {
+  if (!/^\d{4}$/.test(value)) return '';
+  const year = Number(value);
+  if (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) return '';
+  return String(year);
+}
+
+function parseMinScore(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || !Number.isInteger(num) || num < 0 || num > 5) return 0;
+  return num;
+}
+
+function getDefaultOpenSections() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return { genre: true, platform: true, year: true, score: true };
+  }
+  const isDesktop = window.matchMedia('(min-width: 1024px)').matches;
+  return { genre: isDesktop, platform: isDesktop, year: isDesktop, score: isDesktop };
+}
+
+function getDefaultOpenPlatformGroups() {
+  return CATALOG_PLATFORM_GROUPS.reduce((acc, group) => {
+    acc[group.label] = true;
+    return acc;
+  }, {});
+}
+
+function normalizeDraftYear(value) {
+  return String(value ?? '').replace(/\D/g, '').slice(0, 4);
+}
+
+function validateYearDraft(value) {
+  const normalized = normalizeDraftYear(value);
+  if (!normalized) return { value: '', error: '' };
+  if (!/^\d{4}$/.test(normalized)) return { value: normalized, error: 'Introduce un año de 4 dígitos.' };
+  const yearNumber = Number(normalized);
+  if (!Number.isInteger(yearNumber) || yearNumber < MIN_YEAR || yearNumber > MAX_YEAR) {
+    return { value: normalized, error: `El año debe estar entre ${MIN_YEAR} y ${MAX_YEAR}.` };
+  }
+  return { value: normalized, error: '' };
 }
 
 function Games() {
@@ -27,140 +82,255 @@ function Games() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [catalogMeta, setCatalogMeta] = useState({ total: 0, page: 1, pages: 1 });
+  const [searchDraft, setSearchDraft] = useState(() => getParam(new URLSearchParams(window.location.search), 'search'));
+  const [openSections, setOpenSections] = useState(getDefaultOpenSections);
+  const [openPlatformGroups, setOpenPlatformGroups] = useState(getDefaultOpenPlatformGroups);
+  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
+  const latestRequestRef = useRef(0);
+  const abortRef = useRef(null);
+  const searchDebounceRef = useRef(null);
 
   const query = getParam(searchParams, 'search');
   const pageParam = Number(getParam(searchParams, 'page') || '1');
   const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
-  const genreParam = getParam(searchParams, 'genre');
-  const platformParam = getParam(searchParams, 'platform');
-  // El año solo se aplica cuando el usuario lo selecciona manualmente.
-  const selectedYearParam = getParam(searchParams, 'year');
-  const yearParam = selectedYearParam;
+  const appliedGenre = normalizeGenreValue(getParam(searchParams, 'genre'));
+  const appliedPlatform = normalizeSelectedPlatform(getParam(searchParams, 'platform'));
+  const appliedYear = parseYearParam(getParam(searchParams, 'year'));
+  const sortParam = getParam(searchParams, 'sort');
+  const sortBy = SORT_OPTIONS.some((option) => option.value === sortParam) ? sortParam : 'score';
+  const appliedMinScore = parseMinScore(getParam(searchParams, 'minScore'));
+  const viewParam = getParam(searchParams, 'view');
+  const viewMode = viewParam === 'list' ? 'list' : 'grid';
+
+  const [draftFilters, setDraftFilters] = useState({
+    genre: appliedGenre,
+    platform: appliedPlatform,
+    year: appliedYear,
+    minScore: appliedMinScore,
+  });
+  const [yearError, setYearError] = useState('');
 
   useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-    const cacheKey = JSON.stringify({ query, page, genreParam, platformParam, yearParam });
-    const cached = discoverCache.get(cacheKey);
+    setSearchDraft(query);
+  }, [query]);
 
+  useEffect(() => {
+    setDraftFilters({
+      genre: appliedGenre,
+      platform: appliedPlatform,
+      year: appliedYear,
+      minScore: appliedMinScore,
+    });
+    setYearError('');
+  }, [appliedGenre, appliedPlatform, appliedYear, appliedMinScore]);
+
+  function cancelPendingSearchDebounce() {
+    if (searchDebounceRef.current) {
+      window.clearTimeout(searchDebounceRef.current);
+      searchDebounceRef.current = null;
+    }
+  }
+
+  function invalidatePendingRequests() {
+    latestRequestRef.current += 1;
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    const normalizedDraft = searchDraft.trim();
+    if (normalizedDraft === query) return undefined;
+    cancelPendingSearchDebounce();
+    searchDebounceRef.current = window.setTimeout(() => {
+      searchDebounceRef.current = null;
+      updateParams({ search: normalizedDraft, page: '' }, { replace: true });
+    }, 350);
+    return () => {
+      if (searchDebounceRef.current) {
+        window.clearTimeout(searchDebounceRef.current);
+        searchDebounceRef.current = null;
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchDraft, query]);
+
+  const hasAppliedCatalogFilters = Boolean(appliedGenre || appliedPlatform || appliedYear);
+
+  useEffect(() => {
+    const requestId = latestRequestRef.current + 1;
+    latestRequestRef.current = requestId;
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const cacheKey = JSON.stringify({
+      query,
+      page,
+      genre: appliedGenre,
+      platform: appliedPlatform,
+      year: appliedYear,
+    });
+    const cached = discoverCache.get(cacheKey);
     if (cached) {
       setCatalogMeta(cached.meta);
       setGames(cached.games);
+      setLoadError('');
       setLoading(false);
       return () => {
-        active = false;
+        if (abortRef.current === controller) abortRef.current = null;
       };
     }
 
     setLoading(true);
     setLoadError('');
-    const timer = window.setTimeout(() => {
-      const currentYear = new Date().getFullYear();
-      const requests = query.trim()
-        ? [{ page, year: yearParam }]
-        : [currentYear, currentYear - 1, currentYear - 2].map((year) => ({ page: 1, year: String(year) }));
-      Promise.all(requests.map(({ page: requestedPage, year: requestedYear }) => getDiscoverGames({
-        search: query,
-        page: requestedPage,
-        size: 40,
-        genre: genreParam,
-        platform: platformParam,
-        year: requestedYear,
-        // RAWG ordena búsquedas por relevancia y cada año por mejor rating.
-        ordering: query.trim() ? '' : '-rating',
-        signal: controller.signal,
-      })))
-        .then((responses) => {
-          if (!active) return;
-          const data = responses[0];
-          const meta = { total: data.total ?? 0, page: data.page ?? page, pages: Math.max(1, Math.ceil((data.total ?? 0) / (data.size ?? 20))) };
-          const nextGames = responses.flatMap((response) => response.items).map((game) => ({
-            id: game.external_id,
-            title: game.title,
-            cover: game.cover,
-            genre: game.genres,
-            platform: game.platforms,
-            developer: 'RAWG',
-            year: game.year ?? 0,
-            score: game.rating,
-          ratingsCount: game.ratings_count || game.added || 0,
-            members: 0,
-          }));
-          discoverCache.set(cacheKey, { meta, games: nextGames });
-          setCatalogMeta(meta);
-          setGames(nextGames);
-        })
-        .catch((reason) => {
-          if (active && reason.name !== 'AbortError') setLoadError(reason.message);
-        })
-        .finally(() => active && setLoading(false));
-    }, 350);
+    setGames([]);
+    setCatalogMeta({ total: 0, page: query.trim() || hasAppliedCatalogFilters ? page : 1, pages: 1 });
+
+    const requests = (query.trim() || hasAppliedCatalogFilters)
+      ? [{ page, year: appliedYear }]
+      : [CURRENT_YEAR, CURRENT_YEAR - 1, CURRENT_YEAR - 2].map((year) => ({ page: 1, year: String(year) }));
+
+    Promise.all(requests.map(({ page: requestedPage, year: requestedYear }) => getDiscoverGames({
+      search: query,
+      page: requestedPage,
+      size: 40,
+      genre: appliedGenre,
+      platform: appliedPlatform,
+      year: appliedYear || requestedYear,
+      ordering: query.trim() ? '' : '-rating',
+      signal: controller.signal,
+    })))
+      .then((responses) => {
+        if (latestRequestRef.current !== requestId) return;
+        const data = responses[0];
+        const meta = {
+          total: data.total ?? 0,
+          page: data.page ?? (query.trim() || hasAppliedCatalogFilters ? page : 1),
+          pages: Math.max(1, Math.ceil((data.total ?? 0) / (data.size ?? 20))),
+        };
+        const seen = new Set();
+        const nextGames = [];
+        for (const response of responses) {
+          for (const game of (response.items || [])) {
+            const id = game.external_id;
+            if (id === null || id === undefined || seen.has(id)) continue;
+            seen.add(id);
+            nextGames.push({
+              id,
+              title: game.title,
+              cover: game.cover,
+              genre: game.genres,
+              platform: game.platforms,
+              developer: 'RAWG',
+              year: game.year ?? 0,
+              score: typeof game.rating === 'number' && Number.isFinite(game.rating) ? game.rating : null,
+              ratingsCount: game.ratings_count || game.added || 0,
+              members: 0,
+            });
+          }
+        }
+        discoverCache.set(cacheKey, { meta, games: nextGames });
+        setCatalogMeta(meta);
+        setGames(nextGames);
+        setLoadError('');
+      })
+      .catch((reason) => {
+        if (latestRequestRef.current !== requestId || reason?.name === 'AbortError') return;
+        setGames([]);
+        setCatalogMeta({ total: 0, page: 1, pages: 1 });
+        setLoadError(reason?.message || 'No se pudo cargar el catálogo.');
+      })
+      .finally(() => {
+        if (latestRequestRef.current === requestId) setLoading(false);
+      });
 
     return () => {
-      active = false;
-      window.clearTimeout(timer);
-      controller.abort();
+      if (abortRef.current === controller) {
+        controller.abort();
+        abortRef.current = null;
+      }
     };
-  }, [query, page, genreParam, platformParam, yearParam]);
+  }, [query, page, appliedGenre, appliedPlatform, appliedYear, hasAppliedCatalogFilters]);
 
-  const ALL_GENRES = GENRE_OPTIONS;
-  const ALL_PLATFORMS = PLATFORM_OPTIONS;
-  const ALL_YEARS = [...new Set(games.map((game) => game.year).filter(Boolean))].sort((a, b) => b - a);
-  const selectedGenre = ALL_GENRES.includes(genreParam) ? genreParam : '';
-  const selectedPlatform = ALL_PLATFORMS.includes(platformParam) ? platformParam : '';
-  const yearNumber = Number(yearParam);
-  const hasYearFilter = yearParam !== '' && Number.isFinite(yearNumber) && ALL_YEARS.includes(yearNumber);
-  const sortParam = getParam(searchParams, 'sort');
-  const sortBy = SORT_OPTIONS.some((option) => option.value === sortParam) ? sortParam : 'score';
+  const results = useMemo(() => {
+    const filteredGames = games.filter((game) => {
+      const hasScore = typeof game.score === 'number' && Number.isFinite(game.score) && game.score > 0;
+      if (appliedMinScore > 0) {
+        if (!hasScore) return false;
+        if (game.score < appliedMinScore) return false;
+      }
+      return true;
+    });
 
-  const minScoreRaw = getParam(searchParams, 'minScore');
-  const minScoreNumber = Number(minScoreRaw);
-  const minScore = Number.isFinite(minScoreNumber) && minScoreNumber >= 0 && minScoreNumber <= 10 ? minScoreNumber : 0;
-
-  const viewParam = getParam(searchParams, 'view');
-  const viewMode = viewParam === 'list' ? 'list' : 'grid';
-
-  const normalizedQuery = query.trim().toLowerCase();
-
-  const filteredGames = games.filter((game) => {
-    if (!normalizedQuery && game.score < 3) return false;
-    if (game.score < minScore) return false;
-    return true;
-  });
-
-  const results = [...filteredGames].sort((a, b) => {
-    if (sortBy === 'popular') return 0;
-    if (sortBy === 'score') return b.score - a.score;
-    if (sortBy === 'year') return b.year - a.year;
-    if (sortBy === 'members') return b.members - a.members;
-    return a.title.localeCompare(b.title);
-  }).slice(0, 24);
+    return [...filteredGames].sort((a, b) => {
+      if (sortBy === 'score') return (b.score ?? -1) - (a.score ?? -1);
+      if (sortBy === 'year') return (b.year || 0) - (a.year || 0);
+      if (sortBy === 'members') return b.members - a.members;
+      return a.title.localeCompare(b.title);
+    }).slice(0, 24);
+  }, [games, appliedMinScore, sortBy]);
 
   function updateParams(changes, options) {
     const next = new URLSearchParams(searchParams);
-
     Object.entries(changes).forEach(([key, value]) => {
-      if (value === '' || value === null || value === undefined) {
-        next.delete(key);
-      } else {
-        next.set(key, value);
-      }
+      if (value === '' || value === null || value === undefined) next.delete(key);
+      else next.set(key, value);
     });
-
     setSearchParams(next, options);
   }
 
+  function toggleSection(key) {
+    setOpenSections((current) => ({ ...current, [key]: !current[key] }));
+  }
+
+  function togglePlatformGroup(label) {
+    setOpenPlatformGroups((current) => ({ ...current, [label]: !current[label] }));
+  }
+
   function handleSearchChange(event) {
-    updateParams({ search: event.target.value }, { replace: true });
+    setSearchDraft(event.target.value);
   }
 
-  function toggleFilter(key, value) {
-    const current = getParam(searchParams, key);
-    updateParams({ [key]: current === value ? '' : value });
+  function clearSearch() {
+    cancelPendingSearchDebounce();
+    setSearchDraft('');
+    updateParams({ search: '', page: '' }, { replace: true });
   }
 
-  function handleYearChange(event) {
-    updateParams({ year: event.target.value });
+  function setDraftValue(key, value) {
+    setDraftFilters((current) => ({ ...current, [key]: value }));
+  }
+
+  const yearValidation = validateYearDraft(draftFilters.year);
+  const hasPendingFilterChanges =
+    draftFilters.genre !== appliedGenre ||
+    draftFilters.platform !== appliedPlatform ||
+    yearValidation.value !== appliedYear ||
+    draftFilters.minScore !== appliedMinScore;
+  const canApplyFilters = hasPendingFilterChanges && !yearValidation.error;
+
+  function applyDraftFilters({ closeMobile = false } = {}) {
+    const validation = validateYearDraft(draftFilters.year);
+    if (validation.error) {
+      setYearError(validation.error);
+      return;
+    }
+    setYearError('');
+    updateParams({
+      genre: serializeGenreParam(draftFilters.genre),
+      platform: normalizeSelectedPlatform(draftFilters.platform),
+      year: validation.value,
+      minScore: draftFilters.minScore === 0 ? '' : String(draftFilters.minScore),
+      page: '',
+    });
+    if (closeMobile) setIsMobileFiltersOpen(false);
+  }
+
+  function handleYearSubmit(event) {
+    event.preventDefault();
+    applyDraftFilters({ closeMobile: false });
   }
 
   function handleSortChange(event) {
@@ -168,17 +338,58 @@ function Games() {
     updateParams({ sort: value === 'score' ? '' : value });
   }
 
-  function handleMinScoreChange(event) {
+  function handleMinScoreChangeDraft(event) {
     const value = Number(event.target.value);
-    updateParams({ minScore: value === 0 ? '' : String(value) }, { replace: true });
+    const nextValue = Number.isFinite(value) && value >= 0 && value <= 5 ? value : 0;
+    setDraftValue('minScore', nextValue);
   }
 
   function handleViewChange(mode) {
     updateParams({ view: mode === 'grid' ? '' : mode });
   }
 
-  function clearFilters() {
-    setSearchParams({}, { replace: true });
+  function clearAllFiltersAndSearch() {
+    cancelPendingSearchDebounce();
+    invalidatePendingRequests();
+    setSearchDraft('');
+    setDraftFilters({ genre: '', platform: '', year: '', minScore: 0 });
+    setYearError('');
+    setGames([]);
+    setCatalogMeta({ total: 0, page: 1, pages: 1 });
+    setLoadError('');
+    setLoading(true);
+    updateParams({
+      search: '',
+      genre: '',
+      platform: '',
+      year: '',
+      minScore: '',
+      sort: '',
+      page: '',
+    });
+  }
+
+  function removeAppliedFilter(key) {
+    if (key === 'genre') {
+      setDraftFilters((current) => ({ ...current, genre: '' }));
+      updateParams({ genre: '', page: '' });
+      return;
+    }
+    if (key === 'platform') {
+      setDraftFilters((current) => ({ ...current, platform: '' }));
+      updateParams({ platform: '', page: '' });
+      return;
+    }
+    if (key === 'year') {
+      setDraftFilters((current) => ({ ...current, year: '' }));
+      setYearError('');
+      updateParams({ year: '', page: '' });
+      return;
+    }
+    if (key === 'minScore') {
+      setDraftFilters((current) => ({ ...current, minScore: 0 }));
+      updateParams({ minScore: '', page: '' });
+    }
   }
 
   function changePage(nextPage) {
@@ -187,12 +398,20 @@ function Games() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  const hasActiveFilters = normalizedQuery !== '' || selectedGenre !== '' || selectedPlatform !== '' || hasYearFilter || minScore > 0 || sortBy !== 'score' || viewMode !== 'grid';
+  const activeFilters = [];
+  if (appliedGenre) activeFilters.push({ key: 'genre', label: `Género: ${getGenreLabel(appliedGenre)}`, onRemove: () => removeAppliedFilter('genre') });
+  if (appliedPlatform) activeFilters.push({ key: 'platform', label: `Plataforma: ${getPlatformLabel(appliedPlatform)}`, onRemove: () => removeAppliedFilter('platform') });
+  if (appliedYear) activeFilters.push({ key: 'year', label: `Año: ${appliedYear}`, onRemove: () => removeAppliedFilter('year') });
+  if (appliedMinScore > 0) activeFilters.push({ key: 'minScore', label: `Puntuación mín.: ${appliedMinScore}/5`, onRemove: () => removeAppliedFilter('minScore') });
+
+  const activeFilterCount = activeFilters.length;
+  const hasActiveFilters = activeFilterCount > 0;
+  const hasAnyControls = hasActiveFilters || query.trim() !== '' || sortBy !== 'score' || viewMode !== 'grid';
 
   return (
     <div className="animate-fade max-w-7xl mx-auto px-4 py-10">
       <h1 className="sr-only">Catálogo de juegos</h1>
-      {loading && games.length === 0 && (
+      {loading && games.length === 0 && !loadError && (
         <div className="mb-8 border border-vault-primary bg-vault-card p-6 text-center shadow-card-hover" role="status" aria-live="polite">
           <div className="mb-3 font-pixel text-vault-primary" style={{ fontSize: '0.8rem', letterSpacing: '0.1em' }}>
             &gt; SINCRONIZANDO ÚLTIMOS DATOS...
@@ -209,31 +428,28 @@ function Games() {
         </p>
       )}
       {loadError && (
-        <p className="mb-6 border border-vault-red p-4 text-vault-red font-mono-custom">
-          ERROR AL CARGAR EL CATÁLOGO: {loadError}
-        </p>
+        <div className="mb-6 border border-vault-red bg-vault-card p-4 font-mono-custom" role="alert">
+          <p className="text-vault-red">ERROR AL CARGAR EL CATÁLOGO: {loadError}</p>
+          <p className="mt-2 text-xs text-vault-muted">Comprueba tu conexión o inténtalo de nuevo. Los resultados anteriores no se muestran para evitar confusión.</p>
+        </div>
       )}
+
       <div className="mb-8">
         <div className="relative">
-          <span
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-vault-primary font-mono-custom"
-            aria-hidden="true"
-          >
-            &gt;
-          </span>
+          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-vault-primary font-mono-custom" aria-hidden="true">&gt;</span>
           <input
             type="text"
-            value={query}
+            value={searchDraft}
             onChange={handleSearchChange}
             placeholder="BUSCAR JUEGOS..."
             aria-label="Buscar juegos por título"
             className="w-full bg-vault-card border border-vault-border pl-10 pr-10 py-4 text-vault-text outline-none focus:border-vault-primary transition-colors font-mono-custom placeholder:text-vault-muted"
             style={{ fontSize: '0.8rem', letterSpacing: '0.04em' }}
           />
-          {query && (
+          {searchDraft && (
             <button
               type="button"
-              onClick={() => updateParams({ search: '' }, { replace: true })}
+              onClick={clearSearch}
               className="absolute right-4 top-1/2 -translate-y-1/2 text-sm hover:text-vault-red transition-colors text-vault-muted font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
               aria-label="Limpiar búsqueda"
             >
@@ -243,269 +459,442 @@ function Games() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-8">
-        <aside className="space-y-5">
-          <div>
-            <div className="text-xs mb-2 font-pixel text-vault-primary" style={{ fontSize: '0.55rem', letterSpacing: '0.08em' }}>
-              <span aria-hidden="true">&gt; </span>GÉNERO
-            </div>
-            <div className="space-y-1">
-              <button
-                type="button"
-                onClick={() => updateParams({ genre: '' })}
-                className={`w-full text-left text-xs px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${
-                  !selectedGenre
-                    ? 'border-vault-primary text-vault-primary bg-vault-primary/10'
-                    : 'border-vault-border text-vault-muted bg-transparent'
-                }`}
-                style={{ fontSize: '0.65rem' }}
-                aria-pressed={!selectedGenre}
-              >
-                {!selectedGenre && <span aria-hidden="true">&gt; </span>}TODOS
-              </button>
-              {ALL_GENRES.map((genre) => {
-                const active = selectedGenre === genre;
-                return (
-                  <button
-                    key={genre}
-                    type="button"
-                    onClick={() => toggleFilter('genre', genre)}
-                    className={`w-full text-left text-xs px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${
-                      active
-                        ? 'border-vault-primary text-vault-primary bg-vault-primary/10'
-                        : 'border-vault-border text-vault-muted bg-transparent'
-                    }`}
-                    style={{ fontSize: '0.65rem' }}
-                    aria-pressed={active}
-                  >
-                    {active && <span aria-hidden="true">&gt; </span>}{genre}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <div className="text-xs mb-2 font-pixel text-vault-cyan" style={{ fontSize: '0.55rem', letterSpacing: '0.08em' }}>
-              <span aria-hidden="true">&gt; </span>PLATAFORMA
-            </div>
-            <div className="space-y-1">
-              <button
-                type="button"
-                onClick={() => updateParams({ platform: '' })}
-                className={`w-full text-left text-xs px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${
-                  !selectedPlatform
-                    ? 'border-vault-cyan text-vault-cyan bg-vault-cyan/10'
-                    : 'border-vault-border text-vault-muted bg-transparent'
-                }`}
-                style={{ fontSize: '0.65rem' }}
-                aria-pressed={!selectedPlatform}
-              >
-                {!selectedPlatform && <span aria-hidden="true">&gt; </span>}TODAS
-              </button>
-              {ALL_PLATFORMS.map((platform) => {
-                const active = selectedPlatform === platform;
-                return (
-                  <button
-                    key={platform}
-                    type="button"
-                    onClick={() => toggleFilter('platform', platform)}
-                    className={`w-full text-left text-xs px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${
-                      active
-                        ? 'border-vault-cyan text-vault-cyan bg-vault-cyan/10'
-                        : 'border-vault-border text-vault-muted bg-transparent'
-                    }`}
-                    style={{ fontSize: '0.65rem' }}
-                    aria-pressed={active}
-                  >
-                    {active && <span aria-hidden="true">&gt; </span>}{platform}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs mb-2 font-pixel text-vault-yellow" style={{ fontSize: '0.55rem', letterSpacing: '0.08em' }} htmlFor="year-filter">
-              <span aria-hidden="true">&gt; </span>AÑO
-            </label>
-            <select
-              id="year-filter"
-              value={hasYearFilter ? String(yearNumber) : ''}
-              onChange={handleYearChange}
-              className="w-full bg-vault-card2 border border-vault-border px-3 py-2 text-vault-text outline-none focus:border-vault-primary font-mono-custom"
-              style={{ fontSize: '0.65rem' }}
-            >
-              <option value="">TODOS</option>
-              {ALL_YEARS.map((year) => (
-                <option key={year} value={year}>{year}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs mb-2 font-pixel text-vault-green" style={{ fontSize: '0.55rem', letterSpacing: '0.08em' }} htmlFor="score-filter">
-              <span aria-hidden="true">&gt; </span>SCORE MÍNIMO: {minScore.toFixed(0)}
-            </label>
-            <input
-              id="score-filter"
-              type="range"
-              min={0}
-              max={10}
-              step={1}
-              value={minScore}
-              onChange={handleMinScoreChange}
-              className="w-full accent-vault-primary"
-              style={{ cursor: 'pointer' }}
-            />
-            <div className="flex justify-between mt-1">
-              <span className="text-xs text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>0</span>
-              <span className="text-xs text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>10</span>
-            </div>
-          </div>
-
+      <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-8">
+        <div>
           <button
             type="button"
-            onClick={clearFilters}
-            className="w-full py-2 text-xs border border-vault-border hover:border-vault-red hover:text-vault-red transition-all text-vault-muted font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
-            style={{ fontSize: '0.65rem' }}
+            onClick={() => setIsMobileFiltersOpen((current) => !current)}
+            aria-expanded={isMobileFiltersOpen}
+            aria-controls="catalog-filters-panel"
+            className="mb-4 flex w-full items-center justify-between gap-3 border border-vault-border bg-vault-card px-4 py-3 text-left font-mono-custom text-vault-text transition-colors hover:border-vault-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary lg:hidden"
+            style={{ fontSize: '0.68rem', letterSpacing: '0.06em' }}
           >
-            X LIMPIAR FILTROS
+            <span>{isMobileFiltersOpen ? 'OCULTAR FILTROS' : 'MOSTRAR FILTROS'}</span>
+            <span className="text-vault-primary">{activeFilterCount > 0 ? `(${activeFilterCount})` : ''}</span>
           </button>
-        </aside>
+
+          <aside
+            id="catalog-filters-panel"
+            className={`${isMobileFiltersOpen ? 'block' : 'hidden'} space-y-3 lg:block`}
+            aria-label="Filtros del catálogo"
+          >
+            <FilterAccordionSection
+              id="filter-genre"
+              title="GÉNERO"
+              color="text-vault-primary"
+              isOpen={openSections.genre}
+              activeCount={draftFilters.genre ? 1 : 0}
+              onToggle={() => toggleSection('genre')}
+            >
+              <div className="space-y-2">
+                <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem', lineHeight: 1.6 }}>
+                  Selección única temporal (el endpoint actual solo admite un género por consulta).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setDraftValue('genre', '')}
+                  className={`w-full text-left px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${!draftFilters.genre ? 'border-vault-primary text-vault-primary bg-vault-primary/10' : 'border-vault-border text-vault-muted bg-transparent'}`}
+                  style={{ fontSize: '0.65rem' }}
+                  aria-pressed={!draftFilters.genre}
+                >
+                  {!draftFilters.genre && <span aria-hidden="true">&gt; </span>}TODOS
+                </button>
+                <div className="max-h-72 overflow-y-auto pr-1 space-y-1">
+                  {CATALOG_GENRES.map((genre) => {
+                    const active = draftFilters.genre === genre.value;
+                    return (
+                      <button
+                        key={genre.value}
+                        type="button"
+                        onClick={() => setDraftValue('genre', active ? '' : genre.value)}
+                        className={`w-full text-left px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${active ? 'border-vault-primary text-vault-primary bg-vault-primary/10' : 'border-vault-border text-vault-muted bg-transparent hover:border-vault-primary/60'}`}
+                        style={{ fontSize: '0.65rem' }}
+                        aria-pressed={active}
+                      >
+                        {active && <span aria-hidden="true">&gt; </span>}{genre.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </FilterAccordionSection>
+
+            <FilterAccordionSection
+              id="filter-platform"
+              title="PLATAFORMA"
+              color="text-vault-cyan"
+              isOpen={openSections.platform}
+              activeCount={draftFilters.platform ? 1 : 0}
+              onToggle={() => toggleSection('platform')}
+            >
+              <div className="space-y-3">
+                <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem', lineHeight: 1.6 }}>
+                  Selección única (el endpoint actual solo admite una plataforma por consulta).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setDraftValue('platform', '')}
+                  className={`w-full text-left px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${!draftFilters.platform ? 'border-vault-cyan text-vault-cyan bg-vault-cyan/10' : 'border-vault-border text-vault-muted bg-transparent'}`}
+                  style={{ fontSize: '0.65rem' }}
+                  aria-pressed={!draftFilters.platform}
+                >
+                  {!draftFilters.platform && <span aria-hidden="true">&gt; </span>}TODAS
+                </button>
+
+                {CATALOG_PLATFORM_GROUPS.map((group) => {
+                  const count = group.options.filter((option) => option.value === draftFilters.platform).length;
+                  const isOpen = openPlatformGroups[group.label] !== false;
+                  const contentId = `platform-group-${group.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+                  return (
+                    <div key={group.label} className="border border-vault-border/80 bg-vault-card2/30">
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        aria-controls={contentId}
+                        onClick={() => togglePlatformGroup(group.label)}
+                        className="flex w-full items-center justify-between gap-2 border-b border-vault-border/80 px-2.5 py-2 text-left hover:bg-vault-card2/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                      >
+                        <span className="font-mono-custom text-vault-text" style={{ fontSize: '0.6rem' }}>{group.label}</span>
+                        <span className="flex items-center gap-2 font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem' }}>
+                          {count > 0 ? `(${count})` : `(${group.options.length})`}
+                          <span aria-hidden="true">{isOpen ? 'v' : '>'}</span>
+                        </span>
+                      </button>
+                      {isOpen && (
+                        <div id={contentId} className="space-y-1 p-2">
+                          {group.options.map((platform) => {
+                            const active = draftFilters.platform === platform.value;
+                            return (
+                              <button
+                                key={platform.value}
+                                type="button"
+                                onClick={() => setDraftValue('platform', active ? '' : platform.value)}
+                                className={`w-full text-left px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${active ? 'border-vault-cyan text-vault-cyan bg-vault-cyan/10' : 'border-vault-border text-vault-muted bg-transparent hover:border-vault-cyan/50'}`}
+                                style={{ fontSize: '0.65rem' }}
+                                aria-pressed={active}
+                              >
+                                {active && <span aria-hidden="true">&gt; </span>}{platform.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </FilterAccordionSection>
+
+            <FilterAccordionSection
+              id="filter-year"
+              title="AÑO DE LANZAMIENTO"
+              color="text-vault-yellow"
+              isOpen={openSections.year}
+              activeCount={draftFilters.year ? 1 : 0}
+              onToggle={() => toggleSection('year')}
+            >
+              <div className="space-y-3">
+                <div>
+                  <p className="mb-2 font-mono-custom text-vault-muted" style={{ fontSize: '0.6rem' }}>AÑOS RÁPIDOS</p>
+                  <div className="flex flex-wrap gap-2">
+                    {QUICK_YEARS.map((year) => {
+                      const active = draftFilters.year === String(year);
+                      return (
+                        <button
+                          key={year}
+                          type="button"
+                          onClick={() => { setDraftValue('year', String(year)); setYearError(''); }}
+                          className={`border px-2 py-1.5 font-mono-custom transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${active ? 'border-vault-yellow bg-vault-yellow/10 text-vault-yellow' : 'border-vault-border text-vault-muted hover:border-vault-yellow hover:text-vault-yellow'}`}
+                          style={{ fontSize: '0.62rem' }}
+                          aria-pressed={active}
+                        >
+                          {year}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <form onSubmit={handleYearSubmit} className="space-y-2">
+                  <label className="block font-mono-custom text-vault-muted" style={{ fontSize: '0.6rem' }} htmlFor="year-custom">
+                    AÑO PERSONALIZADO ({MIN_YEAR}-{MAX_YEAR})
+                  </label>
+                  <input
+                    id="year-custom"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="\\d{4}"
+                    maxLength={4}
+                    value={draftFilters.year}
+                    onChange={(event) => {
+                      const next = normalizeDraftYear(event.target.value);
+                      setDraftValue('year', next);
+                      if (yearError) setYearError('');
+                    }}
+                    placeholder="1998"
+                    className="w-full min-w-0 bg-vault-card2 border border-vault-border px-3 py-2 text-vault-text outline-none focus:border-vault-primary font-mono-custom"
+                    style={{ fontSize: '0.7rem' }}
+                    aria-invalid={yearError ? 'true' : 'false'}
+                    aria-describedby={yearError ? 'year-error' : undefined}
+                  />
+                  {yearError && (
+                    <p id="year-error" className="font-mono-custom text-vault-red" style={{ fontSize: '0.6rem' }} role="alert">
+                      {yearError}
+                    </p>
+                  )}
+                  <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem' }}>
+                    El año se aplica con el botón general.
+                  </p>
+                </form>
+
+                <div className="flex items-center justify-between gap-3 border-t border-vault-border pt-2">
+                  <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.6rem' }}>
+                    {draftFilters.year ? `AÑO SELECCIONADO: ${draftFilters.year}` : 'SIN AÑO SELECCIONADO'}
+                  </p>
+                  {draftFilters.year && (
+                    <button
+                      type="button"
+                      onClick={() => { setDraftValue('year', ''); setYearError(''); }}
+                      className="font-mono-custom text-vault-muted underline decoration-vault-border underline-offset-2 transition-colors hover:text-vault-red focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                      style={{ fontSize: '0.6rem' }}
+                    >
+                      QUITAR
+                    </button>
+                  )}
+                </div>
+              </div>
+            </FilterAccordionSection>
+
+            <FilterAccordionSection
+              id="filter-score"
+              title="PUNTUACIÓN RAWG"
+              color="text-vault-green"
+              isOpen={openSections.score}
+              activeCount={draftFilters.minScore > 0 ? 1 : 0}
+              onToggle={() => toggleSection('score')}
+            >
+              <div>
+                <label className="block mb-2 font-mono-custom text-vault-muted" style={{ fontSize: '0.62rem' }} htmlFor="score-filter">
+                  MÍNIMO: {draftFilters.minScore > 0 ? `${draftFilters.minScore}/5` : 'CUALQUIER PUNTUACIÓN'}
+                </label>
+                <input
+                  id="score-filter"
+                  type="range"
+                  min={0}
+                  max={5}
+                  step={1}
+                  value={draftFilters.minScore}
+                  onChange={handleMinScoreChangeDraft}
+                  className="w-full accent-vault-primary"
+                  style={{ cursor: 'pointer' }}
+                />
+                <div className="flex justify-between mt-1">
+                  <span className="text-xs text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>0</span>
+                  <span className="text-xs text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>5</span>
+                </div>
+                <p className="mt-2 font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem', lineHeight: 1.6 }}>
+                  Escala RAWG 0-5. Con un mínimo activo, se excluyen juegos sin valoraciones verificables.
+                </p>
+              </div>
+            </FilterAccordionSection>
+
+            <div className="border border-vault-border bg-vault-card/40 p-3 space-y-2">
+              {hasPendingFilterChanges && (
+                <p className="font-mono-custom text-vault-yellow" style={{ fontSize: '0.6rem' }} aria-live="polite">
+                  Hay cambios sin aplicar.
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => applyDraftFilters({ closeMobile: true })}
+                disabled={!canApplyFilters}
+                className={`w-full border px-3 py-2.5 font-mono-custom transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${canApplyFilters ? 'border-vault-primary bg-vault-primary text-vault-bg hover:shadow-primary' : 'cursor-not-allowed border-vault-border text-vault-muted bg-transparent opacity-60'}`}
+                style={{ fontSize: '0.68rem', letterSpacing: '0.06em' }}
+              >
+                APLICAR FILTROS
+              </button>
+              <button
+                type="button"
+                onClick={clearAllFiltersAndSearch}
+                className="w-full py-2 border border-vault-border hover:border-vault-red hover:text-vault-red transition-all text-vault-muted font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                style={{ fontSize: '0.65rem' }}
+              >
+                X LIMPIAR FILTROS
+              </button>
+            </div>
+          </aside>
+        </div>
 
         <div>
-          <div className="flex items-center justify-between mb-5 border-b border-vault-border pb-4 gap-4 flex-wrap">
-            <div className="text-sm text-vault-text font-mono-custom" style={{ fontSize: '0.7rem' }}>
-              <span className="text-vault-primary">{catalogMeta.total}</span> JUEGOS ENCONTRADOS
+          <div className="mb-4 flex flex-col gap-3 border border-vault-border bg-vault-card/40 p-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.72rem' }}>
+                {query.trim()
+                  ? <>RESULTADOS PARA <span className="text-vault-primary">"{query.trim().toUpperCase()}"</span></>
+                  : 'CATÁLOGO COMPLETO'}
+                <span className="text-vault-muted/70"> — {catalogMeta.total} VIDEOJUEGOS</span>
+              </p>
+              <div className="flex gap-1" aria-label="Cambiar vista">
+                <button
+                  type="button"
+                  onClick={() => handleViewChange('grid')}
+                  aria-label="Vista en cuadrícula"
+                  aria-pressed={viewMode === 'grid'}
+                  className={`px-2 py-1.5 text-xs border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${viewMode === 'grid' ? 'border-vault-primary text-vault-primary' : 'border-vault-border text-vault-muted bg-transparent'}`}
+                >
+                  CUAD
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleViewChange('list')}
+                  aria-label="Vista en lista"
+                  aria-pressed={viewMode === 'list'}
+                  className={`px-2 py-1.5 text-xs border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${viewMode === 'list' ? 'border-vault-primary text-vault-primary' : 'border-vault-border text-vault-muted bg-transparent'}`}
+                >
+                  LIST
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-3 flex-wrap">
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono-custom text-vault-muted" style={{ fontSize: '0.62rem' }}>
+                  FILTROS ACTIVOS: {activeFilterCount}
+                </span>
+                {activeFilters.map((filter) => (
+                  <ActiveFilterChip key={filter.key} label={filter.label} onRemove={filter.onRemove} />
+                ))}
+                {!hasActiveFilters && (
+                  <span className="font-mono-custom text-vault-muted/80" style={{ fontSize: '0.6rem' }}>
+                    Ninguno
+                  </span>
+                )}
+              </div>
+              {hasAnyControls && (
+                <button
+                  type="button"
+                  onClick={clearAllFiltersAndSearch}
+                  className="self-start border border-vault-border px-2.5 py-1.5 font-mono-custom text-vault-muted transition-colors hover:border-vault-red hover:text-vault-red focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary sm:self-auto"
+                  style={{ fontSize: '0.6rem' }}
+                >
+                  LIMPIAR TODO
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.6rem', lineHeight: 1.6 }}>
+                Filtros con APLICAR. Género/plataforma sin año consultan todas las épocas disponibles (el catálogo inicial usa los 3 años recientes).
+              </p>
               <div className="flex items-center gap-2">
-                <label className="text-xs text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }} htmlFor="sort-filter">
+                <label className="text-xs text-vault-muted font-mono-custom whitespace-nowrap" style={{ fontSize: '0.65rem' }} htmlFor="sort-select">
                   ORDENAR:
                 </label>
                 <select
-                  id="sort-filter"
+                  id="sort-select"
                   value={sortBy}
                   onChange={handleSortChange}
-                  className="bg-vault-card2 border border-vault-border px-2 py-1 text-xs outline-none text-vault-text font-mono-custom focus:border-vault-primary"
-                  style={{ fontSize: '0.65rem' }}
+                  className="bg-vault-card border border-vault-border px-3 py-2 text-vault-text outline-none focus:border-vault-primary font-mono-custom"
+                  style={{ fontSize: '0.68rem' }}
                 >
                   {SORT_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
                 </select>
               </div>
-              <div className="flex border border-vault-border">
-                <button
-                  type="button"
-                  onClick={() => handleViewChange('grid')}
-                  className={`px-3 py-1.5 text-xs transition-colors font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${
-                    viewMode === 'grid' ? 'bg-vault-primary text-vault-bg' : 'bg-transparent text-vault-muted'
-                  }`}
-                  style={{ fontSize: '0.6rem' }}
-                  aria-pressed={viewMode === 'grid'}
-                  aria-label="Vista en cuadrícula"
-                >
-                  [ ]
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleViewChange('list')}
-                  className={`px-3 py-1.5 text-xs transition-colors font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${
-                    viewMode === 'list' ? 'bg-vault-primary text-vault-bg' : 'bg-transparent text-vault-muted'
-                  }`}
-                  style={{ fontSize: '0.6rem' }}
-                  aria-pressed={viewMode === 'list'}
-                  aria-label="Vista en lista"
-                >
-                  ≡
-                </button>
-              </div>
             </div>
           </div>
 
           {viewMode === 'grid' && results.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                {results.map((game, index) => (
-                  <GameCard key={game.id} game={game} priority={index < 12} scoreMax={5} />
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+              {results.map((game) => (
+                <GameCard key={game.id} game={game} scoreMax={5} />
               ))}
             </div>
           )}
 
           {viewMode === 'list' && results.length > 0 && (
             <div className="space-y-2">
-              {results.map((game, index) => (
+              {results.map((game) => (
                 <Link
                   key={game.id}
                   to={`/games/${game.id}`}
-                  className="w-full flex items-center gap-4 p-3 border border-vault-border bg-vault-card hover:border-vault-primary hover:shadow-card-hover transition-all text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                  className="flex items-center gap-4 p-3 border border-vault-border bg-vault-card hover:border-vault-primary hover:shadow-card-hover transition-all duration-200 text-left group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
                 >
-                  <span className="w-6 text-xs text-right shrink-0 text-vault-muted font-mono-custom" style={{ fontSize: '0.65rem' }}>
-                    {index + 1}
-                  </span>
-                  <img src={getOptimizedRawgImage(game.cover, '160x220')} alt={`Portada de ${game.title}`} className="h-14 w-10 object-cover border border-vault-border shrink-0" loading="lazy" decoding="async" sizes="40px" width="160" height="220" onError={(event) => { if (!event.currentTarget.dataset.original && game.cover) { event.currentTarget.dataset.original = 'true'; event.currentTarget.src = game.cover; } }} />
+                  <img
+                    src={getOptimizedRawgImage(game.cover, 200)}
+                    alt={`Portada de ${game.title}`}
+                    className="w-12 h-16 object-cover shrink-0 border border-vault-border"
+                    loading="lazy"
+                  />
                   <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-sm text-vault-text truncate hover:text-vault-primary">{game.title}</div>
-                    <div className="text-xs mt-0.5 text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>
-                      {game.year} · {game.developer} · {game.genre[0]}
+                    <div className="font-semibold text-sm text-vault-text truncate group-hover:text-vault-primary transition-colors">
+                      {game.title}
+                    </div>
+                    <div className="flex gap-2 mt-1 flex-wrap">
+                      {game.genre && game.genre.split(', ').slice(0, 2).map((g) => (
+                        <span
+                          key={g}
+                          className="text-xs px-1.5 py-0.5 border border-vault-primary text-vault-primary font-mono-custom"
+                          style={{ fontSize: '0.6rem' }}
+                        >
+                          {g}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="text-xs text-vault-muted mt-1 font-mono-custom">
+                      {game.year > 0 ? game.year : '—'} · {game.developer}
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    {game.platform.slice(0, 2).map((platform) => (
-                      <span key={platform} className="text-xs px-1.5 py-0.5 border border-vault-border text-vault-muted font-mono-custom" style={{ fontSize: '0.55rem' }}>
-                        {platform}
-                      </span>
-                    ))}
-                    <ScoreBadge score={game.score} size="xs" maxScore={5} />
+                  <div className="shrink-0 w-28 flex flex-col items-end gap-1">
+                    {game.score !== null && game.score > 0 ? (
+                      <ScoreBadge score={game.score} maxScore={5} />
+                    ) : (
+                      <span className="text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>—</span>
+                    )}
+                    <span className="text-xs text-vault-muted font-mono-custom">{game.ratingsCount.toLocaleString('es-ES')}</span>
                   </div>
                 </Link>
               ))}
             </div>
           )}
 
-          {results.length === 0 && (
-            <div className="text-center py-20 border border-vault-border bg-vault-card">
-              <div className="text-5xl mb-4" aria-hidden="true">:/</div>
-              <div className="font-pixel text-vault-muted" style={{ fontSize: '0.6rem', letterSpacing: '0.08em', lineHeight: 2 }}>
-                SIN RESULTADOS<br />
-                <span style={{ fontSize: '0.5rem' }}>INTENTA CON OTROS FILTROS</span>
-              </div>
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="mt-6 px-4 py-2 border border-vault-primary text-vault-primary font-mono-custom text-xs hover:shadow-primary transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
-                  style={{ fontSize: '0.65rem', letterSpacing: '0.06em' }}
-                >
-                  LIMPIAR FILTROS
-                </button>
-              )}
+          {!loading && !loadError && results.length === 0 && (
+            <div className="text-center py-20">
+              <div className="text-5xl mb-4 opacity-20 font-pixel text-vault-primary">?</div>
+              <p className="text-sm text-vault-muted mb-2 font-mono-custom">
+                NO SE ENCONTRARON JUEGOS
+              </p>
+              <p className="text-xs text-vault-muted font-mono-custom">
+                &gt; PRUEBA A CAMBIAR LOS FILTROS O LA BÚSQUEDA
+              </p>
             </div>
           )}
 
-          {catalogMeta.pages > 1 && (
-            <nav className="mt-8 flex items-center justify-center gap-3 font-mono-custom" aria-label="Paginación del catálogo">
+          {!loading && results.length > 0 && catalogMeta.pages > 1 && (
+            <div className="mt-8 flex items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => changePage(page - 1)}
-                disabled={page <= 1 || loading}
-                className="border border-vault-border px-3 py-2 text-xs text-vault-muted transition-colors hover:border-vault-primary hover:text-vault-primary disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={page <= 1}
+                className="px-4 py-2 border border-vault-border text-vault-muted font-mono-custom hover:border-vault-primary hover:text-vault-primary transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                style={{ fontSize: '0.65rem' }}
               >
-                &lt; ANTERIOR
+                ANTERIOR
               </button>
-              <span className="text-xs text-vault-muted" aria-live="polite">
-                PÁGINA {page} / {catalogMeta.pages}
+              <span className="text-vault-muted font-mono-custom" style={{ fontSize: '0.65rem' }}>
+                PÁGINA {catalogMeta.page} / {catalogMeta.pages}
               </span>
               <button
                 type="button"
                 onClick={() => changePage(page + 1)}
-                disabled={page >= catalogMeta.pages || loading}
-                className="border border-vault-border px-3 py-2 text-xs text-vault-muted transition-colors hover:border-vault-primary hover:text-vault-primary disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={page >= catalogMeta.pages}
+                className="px-4 py-2 border border-vault-border text-vault-muted font-mono-custom hover:border-vault-primary hover:text-vault-primary transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                style={{ fontSize: '0.65rem' }}
               >
-                SIGUIENTE &gt;
+                SIGUIENTE
               </button>
-            </nav>
+            </div>
           )}
         </div>
       </div>
