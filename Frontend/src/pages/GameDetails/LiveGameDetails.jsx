@@ -5,6 +5,7 @@ import { getLocationFrom } from "../../utils/authNavigation";
 import { isValidUserId } from "../../services/profile";
 import { addToLibrary, createReviewWithRating, deleteReview, getDiscoverGame, getGameMedia, getLibrary, getReviews, getReviewsByExternalId, toggleReviewLike, updateReview } from "../../services/api";
 import { ScoreBadge } from "../../components/ui/ScoreBar";
+import ScreenshotLightbox from "../../components/games/ScreenshotLightbox.jsx";
 
 export default function LiveGameDetails() {
   const { id } = useParams();
@@ -22,7 +23,7 @@ export default function LiveGameDetails() {
   const [movies, setMovies] = useState([]);
   const [mediaLoading, setMediaLoading] = useState(true);
   const [mediaError, setMediaError] = useState("");
-  const [selectedScreenshot, setSelectedScreenshot] = useState(null);
+  const [lightboxIndex, setLightboxIndex] = useState(null);
   const [libraryMessage, setLibraryMessage] = useState("");
   const [libraryEntry, setLibraryEntry] = useState(null);
   const [showLibraryStatus, setShowLibraryStatus] = useState(false);
@@ -32,6 +33,20 @@ export default function LiveGameDetails() {
 
   useEffect(() => {
     let active = true;
+    setGame(null);
+    setReviews([]);
+    setScreenshots([]);
+    setMovies([]);
+    setMediaError("");
+    setError("");
+    setLightboxIndex(null);
+    setLibraryMessage("");
+    setShowLibraryStatus(false);
+    setReviewMenu(null);
+    setEditingReview(null);
+    setLoading(true);
+    setMediaLoading(true);
+
     Promise.all([getDiscoverGame(id), getReviewsByExternalId(id)])
       .then(([data, existingReviews]) => { if (active) { setGame(data); setReviews(existingReviews); } })
       .catch((e) => active && setError(e.message))
@@ -47,6 +62,10 @@ export default function LiveGameDetails() {
       .finally(() => active && setMediaLoading(false));
     return () => { active = false; };
   }, [id]);
+
+  const safeLightboxIndex = lightboxIndex === null
+    ? null
+    : (screenshots.length === 0 ? null : Math.min(lightboxIndex, screenshots.length - 1));
 
   useEffect(() => {
     if (!isAuthenticated) { setLibraryEntry(null); return; }
@@ -163,7 +182,7 @@ export default function LiveGameDetails() {
         </div>
       </div>
       <section className="mt-10 max-w-3xl">
-        {screenshots.length > 0 && <section className="mb-10"><h2 className="mb-4 font-pixel text-vault-primary">CAPTURAS</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{screenshots.map((shot) => <button type="button" key={shot.id ?? shot.image} onClick={() => setSelectedScreenshot(shot.image)} className="group border border-vault-border"><img src={shot.image} alt={`Ampliar captura de ${game.name}`} loading="lazy" className="aspect-video w-full object-cover transition-transform group-hover:scale-[1.03]" /></button>)}</div><p className="mt-2 text-xs text-vault-muted">Haz clic en una captura para ampliarla. Imágenes proporcionadas por RAWG.</p></section>}
+        {screenshots.length > 0 && <section className="mb-10"><h2 className="mb-4 font-pixel text-vault-primary">CAPTURAS</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{screenshots.map((shot, index) => <button type="button" key={shot.id ?? shot.image ?? index} onClick={() => setLightboxIndex(index)} aria-label={`Abrir captura ${index + 1} de ${screenshots.length}`} className="group border border-vault-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"><img src={shot.image} alt={`Captura ${index + 1} de ${game.name}`} loading="lazy" className="aspect-video w-full object-cover transition-transform group-hover:scale-[1.03]" /></button>)}</div><p className="mt-2 text-xs text-vault-muted">Haz clic en una captura para ampliarla y navegar por la galería. Imágenes proporcionadas por RAWG.</p></section>}
         <section className="mb-10">
           <h2 className="mb-4 font-pixel text-vault-primary">TRAILERS Y GAMEPLAYS</h2>
           {mediaLoading && <p className="text-sm text-vault-muted">CARGANDO MULTIMEDIA...</p>}
@@ -173,14 +192,14 @@ export default function LiveGameDetails() {
             {visibleMovies.map((movie) => {
               const movieUrl = getMovieUrl(movie);
               return <div key={movie.id} className="border border-vault-border bg-vault-card p-3">
-                <p className="mb-2 text-sm text-vault-cyan">▶ {movie.name || "Trailer"}</p>
+                <p className="mb-2 text-sm text-vault-cyan">? {movie.name || "Trailer"}</p>
                 {movieUrl ? <iframe title={movie.name || "Vídeo de YouTube"} src={movieUrl} className="aspect-video w-full" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /> : <p className="text-sm text-vault-muted">No se encontró un vídeo reproducible.</p>}
               </div>;
             })}
           </div>
           {visibleMovies.length > 0 && <p className="mt-2 text-xs text-vault-muted">Mostrando como máximo un trailer y un gameplay de RAWG.</p>}
         </section>
-        {selectedScreenshot && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label="Captura ampliada" onClick={() => setSelectedScreenshot(null)}><button type="button" className="absolute right-5 top-5 border border-vault-primary px-3 py-2 font-mono-custom text-vault-primary" onClick={() => setSelectedScreenshot(null)}>X CERRAR</button><img src={selectedScreenshot} alt={`Captura ampliada de ${game.name}`} className="max-h-[90vh] max-w-[95vw] object-contain" onClick={(event) => event.stopPropagation()} /></div>}
+        {safeLightboxIndex !== null && <ScreenshotLightbox images={screenshots} initialIndex={safeLightboxIndex} gameName={game.name} onClose={() => setLightboxIndex(null)} />}
         <h2 className="mb-4 font-pixel text-vault-primary">RESEÑAS MYGAMEVAULT</h2>
         <form onSubmit={submitReview} className="mb-6 space-y-3">
           <div className="flex flex-wrap items-center gap-2 font-mono-custom text-xs text-vault-muted">
