@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     rawg_api_key: str | None = None
     rawg_api_url: str = "https://api.rawg.io/api"
     youtube_api_key: str | None = None
+    brevo_api_key: str | None = None
+    brevo_sender_email: str = "noreply@mygamevault.org"
+    brevo_sender_name: str = "MyGameVault"
+    frontend_url: str = "https://mygamevault.org"
 
     @property
     def database_url(self) -> str:

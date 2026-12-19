@@ -11,8 +11,10 @@ import Profile from "../pages/Profile/Profile";
 import PublicProfile from "../pages/Profile/PublicProfile";
 import PublicLibrary from "../pages/Profile/PublicLibrary";
 import Login from "../pages/Login/Login";
+import PasswordRecovery from "../pages/Login/PasswordRecovery";
 import Register from "../pages/Register/Register";
 import Admin from "../pages/Admin/Admin";
+import Community from "../pages/Community/Community";
 
 const router = createBrowserRouter([
   {
@@ -26,7 +28,9 @@ const router = createBrowserRouter([
       { path: "users/:userId", element: <PublicProfile /> },
       { path: "users/:userId/library", element: <PublicLibrary /> },
       { path: "login", element: <Login /> },
+      { path: "forgot-password", element: <PasswordRecovery /> },
       { path: "register", element: <Register /> },
+      { path: "community", element: <Community /> },
       { path: "registro", element: <Navigate to="/register" replace /> },
       { path: "admin", element: <Admin /> },
       {

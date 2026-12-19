@@ -40,6 +40,15 @@ class UserLogin(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str = Field(min_length=20)
+    password: str = Field(min_length=8, max_length=128)
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -53,6 +62,14 @@ class UserRead(UserBase):
     id: uuid.UUID
     created_at: datetime
     deleted_at: datetime | None = None
+
+
+class UserSearchRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    username: str
+    avatar_url: str | None = None
 
 
 class UserProfileRead(BaseModel):
@@ -114,3 +131,4 @@ class PublicLibraryResponse(BaseModel):
     size: int
     pages: int
     counts: PublicLibraryCounts
+    reviewed_private: bool = False
