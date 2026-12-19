@@ -18,6 +18,7 @@ class UserBase(BaseModel):
     bio: str | None = None
     role: UserRole = UserRole.USER
     profile_visibility: ProfileVisibility = ProfileVisibility.PUBLIC
+    reviewed_games_visibility: ProfileVisibility = ProfileVisibility.PUBLIC
 
 
 class UserRegister(BaseModel):
@@ -63,6 +64,7 @@ class UserProfileRead(BaseModel):
     bio: str | None = None
     role: UserRole | None = None
     profile_visibility: ProfileVisibility
+    reviewed_games_visibility: ProfileVisibility = ProfileVisibility.PUBLIC
     created_at: datetime
     email: EmailStr | None = None
     deleted_at: datetime | None = None
@@ -72,6 +74,7 @@ class UserProfileUpdate(BaseModel):
     avatar_url: str | None = Field(default=None, max_length=500)
     bio: str | None = Field(default=None, max_length=2000)
     profile_visibility: ProfileVisibility | None = None
+    reviewed_games_visibility: ProfileVisibility | None = None
 
 
 class UserStats(BaseModel):

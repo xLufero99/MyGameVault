@@ -87,6 +87,7 @@ def get_profile(
             avatar_url=profile.avatar_url,
             bio=profile.bio,
             profile_visibility=profile.profile_visibility,
+            reviewed_games_visibility=profile.reviewed_games_visibility,
             created_at=profile.created_at,
         )
 
@@ -95,6 +96,7 @@ def get_profile(
         username=profile.username,
         avatar_url=profile.avatar_url,
         profile_visibility=profile.profile_visibility,
+        reviewed_games_visibility=profile.reviewed_games_visibility,
         created_at=profile.created_at,
     )
 
@@ -128,6 +130,8 @@ def public_library(
     is_owner = viewer is not None and viewer.id == profile.id
     if profile.profile_visibility.value != "public" and not is_owner:
         raise HTTPException(status_code=403, detail="Perfil privado")
+    if profile.reviewed_games_visibility.value != "public" and not is_owner:
+        raise HTTPException(status_code=403, detail="Juegos reseñados privados")
 
     base = select(UserGameList).where(UserGameList.user_id == user_id)
     total = session.scalar(select(func.count()).select_from(base.subquery())) or 0
@@ -161,6 +165,16 @@ def public_library(
             favorite=row.favorite,
             reviewed=row.game_id in reviewed_ids,
         ))
+    listed_game_ids = {item.game_id for item in items}
+    review_rows = session.execute(select(Review, Game).join(Game, Game.id == Review.game_id).where(Review.user_id == user_id, Review.deleted_at.is_(None))).all()
+    review_only = [(review, game) for review, game in review_rows if review.game_id not in {row.game_id for row in all_rows}]
+    counts["reviewed"] += len(review_only)
+    total += len(review_only)
+    for review, game in review_rows:
+        if review.game_id in listed_game_ids:
+            continue
+        external_id = int(game.external_id) if game.external_id and game.external_id.isdigit() else None
+        items.append(PublicLibraryItem(game_id=review.game_id, external_id=external_id, title=game.title, cover_url=game.cover_url, status="reviewed", favorite=False, reviewed=True))
     return PublicLibraryResponse(items=items, total=total, page=page, size=size, pages=ceil(total / size) if total else 0, counts=PublicLibraryCounts(**counts))
 
 
@@ -180,6 +194,7 @@ def update_profile(
             if "profile_visibility" in payload.model_fields_set
             else user.profile_visibility
         ),
+        reviewed_games_visibility=(payload.reviewed_games_visibility if "reviewed_games_visibility" in payload.model_fields_set else user.reviewed_games_visibility),
     )
 
 

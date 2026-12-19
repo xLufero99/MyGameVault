@@ -28,8 +28,9 @@ export default function LiveVault() {
     }).then((items) => setCovers(Object.fromEntries(items || []))).catch((e) => setError(e.message)).finally(() => setLoading(false));
   }, [isAuthenticated]);
 
-  const counts = useMemo(() => Object.fromEntries(STATUSES.map(([value]) => [value, value === "all" ? entries.length : value === "reviewed" ? entries.filter((entry) => entry.reviewed).length : entries.filter((entry) => entry.status === value).length])), [entries]);
-  const visible = useMemo(() => filter === "all" ? entries : filter === "reviewed" ? entries.filter((entry) => entry.reviewed) : entries.filter((entry) => entry.status === filter), [entries, filter]);
+  const isReviewed = (entry) => entry.reviewed === true || entry.status === "reviewed";
+  const counts = useMemo(() => Object.fromEntries(STATUSES.map(([value]) => [value, value === "all" ? entries.length : value === "reviewed" ? entries.filter(isReviewed).length : entries.filter((entry) => entry.status === value).length])), [entries]);
+  const visible = useMemo(() => filter === "all" ? entries : filter === "reviewed" ? entries.filter(isReviewed) : entries.filter((entry) => entry.status === filter), [entries, filter]);
 
   async function changeEntry(entry, changes) {
     setSaving(entry.id); setError(""); setNotice("");

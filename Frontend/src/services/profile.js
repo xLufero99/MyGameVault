@@ -14,7 +14,7 @@ const STAT_KEYS = [
   "ratings_count",
   "reviews_count",
 ];
-const LIBRARY_STATUS_VALUES = new Set(["playing", "completed", "plan_to_play", "pending", "on_hold", "dropped"]);
+const LIBRARY_STATUS_VALUES = new Set(["playing", "completed", "plan_to_play", "pending", "on_hold", "dropped", "reviewed"]);
 const LIBRARY_COUNT_KEYS = [...LIBRARY_STATUS_VALUES, "favorites", "reviewed"];
 
 export const PUBLIC_LIBRARY_CATEGORIES = [
@@ -121,6 +121,7 @@ function validateProfile(payload) {
   if (!isNullableString(payload.avatar_url)) throw invalidResponseError();
   if (!isNullableString(payload.bio)) throw invalidResponseError();
   if (!VISIBILITY_VALUES.has(payload.profile_visibility)) throw invalidResponseError();
+  if (!VISIBILITY_VALUES.has(payload.reviewed_games_visibility)) throw invalidResponseError();
   if (typeof payload.created_at !== "string" || !payload.created_at.trim()) throw invalidResponseError();
 
   return {
@@ -129,6 +130,7 @@ function validateProfile(payload) {
     avatar_url: payload.avatar_url,
     bio: payload.bio,
     profile_visibility: payload.profile_visibility,
+    reviewed_games_visibility: payload.reviewed_games_visibility,
     created_at: payload.created_at,
   };
 }
@@ -141,6 +143,7 @@ function validateUserRead(payload) {
   if (!isNullableString(payload.avatar_url)) throw invalidResponseError();
   if (!isNullableString(payload.bio)) throw invalidResponseError();
   if (!VISIBILITY_VALUES.has(payload.profile_visibility)) throw invalidResponseError();
+  if (!VISIBILITY_VALUES.has(payload.reviewed_games_visibility)) throw invalidResponseError();
   if (typeof payload.role !== "string" || !payload.role.trim()) throw invalidResponseError();
   if (typeof payload.created_at !== "string" || !payload.created_at.trim()) throw invalidResponseError();
   return payload;
@@ -496,6 +499,11 @@ export async function updateMyProfile(changes, { signal } = {}) {
     } else {
       fieldErrors.profile_visibility = "Selecciona una visibilidad válida.";
     }
+  }
+
+  if (Object.prototype.hasOwnProperty.call(changes, "reviewed_games_visibility")) {
+    if (VISIBILITY_VALUES.has(changes.reviewed_games_visibility)) body.reviewed_games_visibility = changes.reviewed_games_visibility;
+    else fieldErrors.reviewed_games_visibility = "Selecciona una visibilidad válida.";
   }
 
   if (Object.keys(fieldErrors).length > 0) {

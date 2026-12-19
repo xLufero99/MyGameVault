@@ -60,11 +60,14 @@ class UserService:
         avatar_url: str | None,
         bio: str | None,
         profile_visibility: ProfileVisibility | None,
+        reviewed_games_visibility: ProfileVisibility | None = None,
     ) -> User:
         user.avatar_url = avatar_url
         user.bio = bio
         if profile_visibility is not None:
             user.profile_visibility = profile_visibility
+        if reviewed_games_visibility is not None:
+            user.reviewed_games_visibility = reviewed_games_visibility
         self._repository.commit()
         return user
 
@@ -115,12 +118,14 @@ def update_user_profile(
     avatar_url: str | None,
     bio: str | None,
     profile_visibility: ProfileVisibility | None,
+    reviewed_games_visibility: ProfileVisibility | None = None,
 ) -> User:
     return UserService(UserRepository(session)).update_profile(
         user,
         avatar_url=avatar_url,
         bio=bio,
         profile_visibility=profile_visibility,
+        reviewed_games_visibility=reviewed_games_visibility,
     )
 
 
