@@ -6,6 +6,7 @@ import Avatar from "../profile/Avatar";
 const GUEST_NAV_ITEMS = [
   { label: 'INICIO', path: '/home' },
   { label: 'EXPLORAR', path: '/games' },
+  { label: 'COMUNIDAD', path: '/community' },
 ];
 
 const AUTH_NAV_ITEMS = [
@@ -13,6 +14,7 @@ const AUTH_NAV_ITEMS = [
   { label: 'EXPLORAR', path: '/games' },
   { label: 'MIS LISTAS', path: '/vault' },
   { label: 'MI PERFIL', path: '/profile' },
+  { label: 'COMUNIDAD', path: '/community' },
 ];
 
 export default function Navbar({ isLoggedIn, isAuthLoading, onLogout }) {

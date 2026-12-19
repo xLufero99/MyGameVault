@@ -65,7 +65,7 @@ def list_library(
         if review.game_id in listed_game_ids:
             continue
         external_id = int(game.external_id) if game.external_id and game.external_id.isdigit() else None
-        result.append(UserGameListRead(id=review.id, user_id=user.id, game_id=review.game_id, status="reviewed", favorite=False, reviewed=True, updated_at=review.updated_at, external_id=external_id, title=game.title, year=game.year, cover_url=game.cover_url))
+        result.append(UserGameListRead(id=review.id, user_id=user.id, game_id=review.game_id, status="pending", favorite=False, reviewed=True, updated_at=review.updated_at, external_id=external_id, title=game.title, year=game.year, cover_url=game.cover_url))
     return result
 
 

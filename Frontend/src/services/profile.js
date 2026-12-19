@@ -186,6 +186,7 @@ function validatePublicLibrary(payload) {
   const expectedPages = payload.total === 0 ? 0 : Math.ceil(payload.total / payload.size);
   if (payload.pages !== expectedPages) throw invalidResponseError();
   if (!isPlainObject(payload.counts)) throw invalidResponseError();
+  if (typeof payload.reviewed_private !== "boolean") throw invalidResponseError();
 
   const counts = {};
   for (const key of LIBRARY_COUNT_KEYS) {
@@ -220,6 +221,7 @@ function validatePublicLibrary(payload) {
     size: payload.size,
     pages: payload.pages,
     counts,
+    reviewed_private: payload.reviewed_private,
   };
 }
 
