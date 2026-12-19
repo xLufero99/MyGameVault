@@ -280,8 +280,9 @@ function Login() {
               </Link>
             </p>
             <p className="mt-3 text-center font-mono-custom text-xs text-vault-muted">
+              ¿Olvidaste la contraseña?{" "}
               <Link to="/forgot-password" className="text-vault-cyan hover:text-vault-primary transition-colors">
-                ¿Olvidaste la contraseña? Recuperar
+                Recuperar
               </Link>
             </p>
 
