@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { useEffect, useState } from 'react';
 import GameCard from '../../components/games/GameCard.jsx';
+import FeaturedGameCarousel from '../../components/home/FeaturedGameCarousel.jsx';
 import { ScoreBadge, ScoreBar } from '../../components/ui/ScoreBar.jsx';
 import { getDiscoverGames } from '../../services/api.js';
 
@@ -10,16 +11,10 @@ function SectionTitle({ children }) {
       className="flex items-center gap-2 mb-5 font-pixel text-vault-primary"
       style={{ fontSize: '0.58rem', letterSpacing: '0.1em', textShadow: '0 0 16px rgba(224,64,251,0.7)' }}
     >
-      <span className="text-vault-cyan" aria-hidden="true">▶</span>
+      <span className="text-vault-cyan" aria-hidden="true">&gt;</span>
       {children}
     </h2>
   );
-}
-
-function formatMembers(n) {
-  if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
-  if (n >= 1000) return `${(n / 1000).toFixed(0)}K`;
-  return String(n);
 }
 
 function gameWeight(votes, minimumVotes) {
@@ -35,18 +30,18 @@ function Home({ isLoggedIn = false }) {
     const currentYear = new Date().getFullYear();
     const recentYears = [currentYear, currentYear - 1, currentYear - 2];
     const mapGame = (game) => ({
-          id: game.external_id,
-          title: game.title,
-          cover: game.cover,
-          genre: game.genres,
-          platform: game.platforms,
-          developer: 'RAWG',
-          year: game.year ?? 0,
-          score: game.rating,
-          ratingsCount: game.ratings_count || game.added || 0,
-          members: 0,
-          description: 'Descubre información, géneros y plataformas de este videojuego.',
-        });
+      id: game.external_id,
+      title: game.title,
+      cover: game.cover,
+      genre: game.genres,
+      platform: game.platforms,
+      developer: 'RAWG',
+      year: game.year ?? 0,
+      score: game.rating,
+      ratingsCount: game.ratings_count || game.added || 0,
+      members: 0,
+      description: 'Descubre información, géneros y plataformas de este videojuego.',
+    });
     Promise.all([
       Promise.all(recentYears.map((year) => getDiscoverGames({ year, size: 40, ordering: '-added' }))),
       getDiscoverGames({ size: 40, ordering: '-added' }),
@@ -76,7 +71,6 @@ function Home({ isLoggedIn = false }) {
       return rankingB - rankingA;
     })
     .slice(0, 10);
-  const featured = catalogGames[0];
   const gridGames = catalogGames.slice(0, 6);
   const topGames = top10;
 
@@ -88,7 +82,7 @@ function Home({ isLoggedIn = false }) {
     );
   }
 
-  if (!featured) {
+  if (gridGames.length === 0) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center font-mono-custom text-vault-red" role="alert">
         NO SE PUDIERON CARGAR LOS LANZAMIENTOS RECIENTES.
@@ -98,69 +92,7 @@ function Home({ isLoggedIn = false }) {
 
   return (
     <div className="animate-fade">
-      <section className="relative overflow-hidden scanlines">
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url(${featured.cover})`, filter: 'brightness(0.3) saturate(0.6)' }}
-          aria-hidden="true"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-vault-bg via-vault-bg/70 to-transparent" aria-hidden="true" />
-        <div className="absolute inset-0 bg-gradient-to-t from-vault-bg via-transparent to-transparent" aria-hidden="true" />
-
-        <div className="relative z-10 max-w-7xl mx-auto px-4 py-16 md:py-24">
-          <div className="max-w-xl">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-2 h-2 bg-vault-primary" style={{ boxShadow: '0 0 8px #e040fb' }} aria-hidden="true" />
-              <span className="font-mono-custom text-vault-primary" style={{ fontSize: '0.65rem', letterSpacing: '0.12em', textShadow: '0 0 10px rgba(224,64,251,0.7)' }}>
-                JUEGO DESTACADO
-              </span>
-            </div>
-
-            <h1
-              className="text-4xl md:text-5xl font-bold mb-3 leading-tight text-vault-text"
-              style={{ textShadow: '0 2px 20px rgba(0,0,0,0.8)' }}
-            >
-              {featured.title}
-            </h1>
-
-            <div className="flex items-center gap-3 mb-4 flex-wrap">
-              <ScoreBadge score={featured.score} size="sm" maxScore={5} />
-              <span className="font-mono-custom text-vault-muted" style={{ fontSize: '0.7rem' }}>
-                {featured.year}
-              </span>
-              {featured.genre.slice(0, 2).map((genre) => (
-                <span key={genre} className="text-xs px-2 py-0.5 border border-vault-border bg-vault-card2/80 text-vault-muted">
-                  {genre}
-                </span>
-              ))}
-              <span className="font-mono-custom text-vault-muted" style={{ fontSize: '0.7rem' }}>
-                {formatMembers(featured.members)} miembros
-              </span>
-            </div>
-
-            <p className="text-sm text-[#a0a0b8] mb-6 leading-relaxed max-w-md">
-              {featured.description.slice(0, 160)}...
-            </p>
-
-            <div className="flex items-center gap-3 flex-wrap">
-              <Link
-                to={`/games/${featured.id}`}
-                className="inline-flex items-center px-5 py-2.5 font-medium border transition-all duration-200 hover:shadow-primary bg-vault-primary border-vault-primary text-vault-bg font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
-                style={{ fontSize: '0.7rem', letterSpacing: '0.06em', boxShadow: '0 0 16px rgba(224,64,251,0.4)' }}
-              >
-                <span aria-hidden="true" className="mr-2">▶</span>VER JUEGO
-              </Link>
-              <Link
-                to={`/games/${featured.id}`}
-                className="inline-flex items-center px-5 py-2.5 border border-vault-border text-vault-muted hover:border-vault-cyan hover:text-vault-cyan transition-all duration-200 font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
-                style={{ fontSize: '0.7rem', letterSpacing: '0.06em' }}
-              >
-                + AÑADIR A LISTA
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
+      <FeaturedGameCarousel key={gridGames.map((game) => game.id).join("|") || "featured-empty"} games={gridGames} />
 
       <div className="max-w-7xl mx-auto px-4 py-10">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-10">
@@ -277,7 +209,7 @@ function Home({ isLoggedIn = false }) {
                   className="block w-full py-2 text-center font-medium transition-all bg-vault-primary text-vault-bg font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
                   style={{ fontSize: '0.65rem', letterSpacing: '0.08em', boxShadow: '0 0 12px rgba(224,64,251,0.4)' }}
                 >
-                  <span aria-hidden="true" className="mr-2">▶</span>NUEVA PARTIDA
+                  <span aria-hidden="true" className="mr-2">►</span>NUEVA PARTIDA
                 </Link>
               </div>
             )}
