@@ -5,7 +5,7 @@ import json
 from urllib.request import Request, urlopen
 from math import ceil
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.core.db import get_db
 from app.core.dependencies import get_optional_current_user, require_user
 from app.core.security import create_password_reset_token, decode_password_reset_token, hash_password
+from app.core.rate_limit import check_rate_limit
 from app.users.models import User
 from app.users.repository import UserRepository
 from app.users.schemas import (
@@ -64,7 +65,9 @@ def register(payload: UserRegister, session: Session = Depends(get_db)) -> Token
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: UserLogin, session: Session = Depends(get_db)) -> TokenResponse:
+def login(payload: UserLogin, request: Request, session: Session = Depends(get_db)) -> TokenResponse:
+    check_rate_limit(f"login-ip:{request.client.host if request.client else 'unknown'}",
+                     f"login-id:{payload.identifier.strip().lower()}")
     token, user = login_user(session, payload.identifier, payload.password)
     return TokenResponse(
         access_token=token,
@@ -89,6 +92,7 @@ def _send_reset_email(email: str, username: str, token: str) -> None:
 
 @router.post("/forgot-password")
 def forgot_password(payload: PasswordResetRequest, background_tasks: BackgroundTasks, session: Session = Depends(get_db)) -> dict[str, str]:
+    check_rate_limit(f"reset-email:{payload.email.strip().lower()}")
     user = UserRepository(session).find_by_email(payload.email.strip().lower())
     if user is not None and user.deleted_at is None:
         token = create_password_reset_token(user_id=str(user.id), email=user.email)
