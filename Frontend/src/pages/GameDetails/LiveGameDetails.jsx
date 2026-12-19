@@ -3,14 +3,14 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
 import { getLocationFrom } from "../../utils/authNavigation";
 import { isValidUserId } from "../../services/profile";
-import { addToLibrary, createReviewWithRating, getDiscoverGame, getGameMedia, getLibrary, getReviews, getReviewsByExternalId } from "../../services/api";
+import { addToLibrary, createReviewWithRating, deleteReview, getDiscoverGame, getGameMedia, getLibrary, getReviews, getReviewsByExternalId, toggleReviewLike, updateReview } from "../../services/api";
 import { ScoreBadge } from "../../components/ui/ScoreBar";
 
 export default function LiveGameDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [game, setGame] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [content, setContent] = useState("");
@@ -27,6 +27,8 @@ export default function LiveGameDetails() {
   const [libraryEntry, setLibraryEntry] = useState(null);
   const [showLibraryStatus, setShowLibraryStatus] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState("plan_to_play");
+  const [editingReview, setEditingReview] = useState(null);
+  const [reviewMenu, setReviewMenu] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -76,6 +78,37 @@ export default function LiveGameDetails() {
       const entry = await addToLibrary({ externalId: id, status: selectedStatus });
       setLibraryEntry(entry); setShowLibraryStatus(false); setLibraryMessage("AÑADIDO A TU BIBLIOTECA");
     } catch (e) { setError(e.message); }
+  }
+
+  async function saveReviewEdit(event) {
+    event.preventDefault(); setSending(true); setError("");
+    try { await updateReview(editingReview.id, { content: editingReview.content, rating: editingReview.rating }); setReviews(await getReviewsByExternalId(id)); setEditingReview(null); }
+    catch (e) { setError(e.message); } finally { setSending(false); }
+  }
+
+  async function removeReview(reviewId) {
+    if (!window.confirm("¿Eliminar esta reseña?")) return;
+    try { await deleteReview(reviewId); setReviews(await getReviewsByExternalId(id)); } catch (e) { setError(e.message); }
+  }
+
+  async function likeReview(review) {
+    if (!isAuthenticated) return navigate("/login", { state: { from: getLocationFrom(location) } });
+    const wasLiked = Boolean(review.liked_by_current_user);
+    setReviews((current) => current.map((item) => item.id === review.id ? {
+      ...item,
+      liked_by_current_user: !wasLiked,
+      likes_count: Math.max(0, (item.likes_count || 0) + (wasLiked ? -1 : 1)),
+    } : item));
+    try {
+      await toggleReviewLike(review.id, wasLiked);
+    } catch (e) {
+      setReviews((current) => current.map((item) => item.id === review.id ? {
+        ...item,
+        liked_by_current_user: wasLiked,
+        likes_count: Math.max(0, (item.likes_count || 0) + (wasLiked ? 1 : -1)),
+      } : item));
+      setError(e.message);
+    }
   }
 
   if (loading) return <div className="p-10 text-center font-mono-custom text-vault-muted">CARGANDO JUEGO...</div>;
@@ -162,6 +195,7 @@ export default function LiveGameDetails() {
         {error && <p className="mb-4 text-sm text-vault-red">{error}</p>}
         {reviews.length === 0 ? <p className="text-sm text-vault-muted">Aún no hay reseñas de la comunidad.</p> : reviews.map((review) => {
           const profilePath = isValidUserId(review.user_id) ? `/users/${review.user_id}` : "";
+          const isOwner = user?.id && String(user.id) === String(review.user_id);
           return (
             <article key={review.id} className="mb-3 border border-vault-border bg-vault-card p-4 text-sm text-vault-text">
               <div className="mb-2 flex items-center justify-between gap-3">
@@ -170,12 +204,14 @@ export default function LiveGameDetails() {
                 ) : (
                   <strong className="text-vault-primary">@{review.username}</strong>
                 )}
-                <ScoreBadge score={review.rating} size="xs" />
+                <div className="flex items-center gap-2"><ScoreBadge score={review.rating} size="xs" />{isOwner && review.content && <div className="relative"><button type="button" aria-label="Acciones de la reseña" onClick={() => setReviewMenu(reviewMenu === review.id ? null : review.id)} className="px-1 text-lg leading-none text-vault-muted hover:text-vault-primary">⋮</button>{reviewMenu === review.id && <div className="absolute right-0 z-10 mt-1 min-w-28 border border-vault-primary bg-vault-card p-1"><button type="button" className="block w-full px-2 py-1 text-left text-xs hover:bg-vault-primary hover:text-vault-bg" onClick={() => { setEditingReview({ id: review.id, content: review.content || "", rating: review.rating || 1 }); setReviewMenu(null); }}>EDITAR</button><button type="button" className="block w-full px-2 py-1 text-left text-xs text-vault-red hover:bg-vault-red hover:text-vault-bg" onClick={() => { setReviewMenu(null); removeReview(review.id); }}>ELIMINAR</button></div>}</div>}</div>
               </div>
               {review.content && <p>{review.content}</p>}
+              {review.content && <button type="button" onClick={() => likeReview(review)} className={`mt-3 border px-2 py-1 text-xs transition-colors ${review.liked_by_current_user ? "border-vault-red bg-vault-red/10 text-vault-red" : "border-vault-border text-vault-muted hover:border-vault-red hover:text-vault-red"}`}>{review.liked_by_current_user ? "♥ TE GUSTA" : "♡ ME GUSTA"} ({review.likes_count || 0})</button>}
             </article>
           );
         })}
+        {editingReview && <form onSubmit={saveReviewEdit} className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4"><div className="w-full max-w-lg border border-vault-primary bg-vault-card p-5"><h3 className="mb-4 font-pixel text-vault-primary">EDITAR RESEÑA</h3><div className="mb-3 flex flex-wrap gap-2">{[1,2,3,4,5,6,7,8,9,10].map((value) => <button key={value} type="button" onClick={() => setEditingReview({ ...editingReview, rating: value })} className={`border px-2 py-1 text-xs ${editingReview.rating === value ? "border-vault-primary bg-vault-primary text-vault-bg" : "border-vault-border text-vault-muted"}`}>{value}</button>)}</div><textarea value={editingReview.content} onChange={(event) => setEditingReview({ ...editingReview, content: event.target.value })} maxLength={5000} className="min-h-28 w-full border border-vault-border bg-vault-bg p-3 text-sm text-vault-text" /><div className="mt-3 flex gap-2"><button disabled={sending} className="border border-vault-primary bg-vault-primary px-3 py-2 text-xs text-vault-bg">{sending ? "GUARDANDO" : "GUARDAR"}</button><button type="button" onClick={() => setEditingReview(null)} className="border border-vault-border px-3 py-2 text-xs text-vault-muted">CANCELAR</button></div></div></form>}
       </section>
     </div>
   );

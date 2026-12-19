@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.reviews.models import Review
 from app.ratings.models import Rating
 from app.users.models import User
+from app.reviews.likes_models import ReviewLike
 
 
 class ReviewRepository:
@@ -27,7 +28,7 @@ class ReviewRepository:
         statement = select(Review).where(Review.user_id == user_id, Review.game_id == game_id)
         return self._session.scalar(statement)
 
-    def list_for_game(self, game_id: uuid.UUID) -> list[dict]:
+    def list_for_game(self, game_id: uuid.UUID, current_user_id: uuid.UUID | None = None) -> list[dict]:
         ratings = self._session.execute(
             select(Rating, User.username)
             .join(User, User.id == Rating.user_id)
@@ -63,6 +64,22 @@ class ReviewRepository:
                 "updated_at": review.updated_at,
             })
             item.update({"id": review.id, "content": review.content, "created_at": review.created_at, "updated_at": review.updated_at})
+        if combined:
+            review_ids = [item["id"] for item in combined.values() if item["content"] is not None]
+            counts = dict(self._session.execute(
+                select(ReviewLike.review_id, func.count(ReviewLike.id))
+                .where(ReviewLike.review_id.in_(review_ids))
+                .group_by(ReviewLike.review_id)
+            ).all()) if review_ids else {}
+            liked = set()
+            if current_user_id and review_ids:
+                liked = set(self._session.scalars(select(ReviewLike.review_id).where(
+                    ReviewLike.user_id == current_user_id, ReviewLike.review_id.in_(review_ids)
+                )).all())
+            for item in combined.values():
+                if item["content"] is not None:
+                    item["likes_count"] = counts.get(item["id"], 0)
+                    item["liked_by_current_user"] = item["id"] in liked
         return sorted(combined.values(), key=lambda item: item["updated_at"], reverse=True)
 
     def add(self, review: Review) -> Review:

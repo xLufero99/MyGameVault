@@ -4,6 +4,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy import select
 
 from app.core.db import get_db
 from app.core.dependencies import require_user
@@ -13,6 +14,7 @@ from app.lists.schemas import UserGameListCreate, UserGameListRead, UserGameList
 from app.lists.service import UserGameListService, add_to_library
 from app.users.models import User
 from app.games.service import ensure_game_from_rawg
+from app.reviews.models import Review
 
 router = APIRouter(prefix="/lists", tags=["library"])
 
@@ -47,7 +49,15 @@ def add_game(
 def list_library(
     user: User = Depends(require_user), session: Session = Depends(get_db)
 ) -> list[UserGameListRead]:
-    return [_read_entry(entry) for entry in UserGameListRepository(session).list_for_user(user.id)]
+    entries = UserGameListRepository(session).list_for_user(user.id)
+    game_ids = [entry.game_id for entry in entries]
+    reviewed_ids = set(session.scalars(select(Review.game_id).where(
+        Review.user_id == user.id, Review.deleted_at.is_(None), Review.game_id.in_(game_ids)
+    )).all()) if game_ids else set()
+    return [
+        _read_entry(entry).model_copy(update={"reviewed": entry.game_id in reviewed_ids})
+        for entry in entries
+    ]
 
 
 @router.patch("/{entry_id}", response_model=UserGameListRead)

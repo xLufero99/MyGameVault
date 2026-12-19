@@ -14,11 +14,12 @@ const STAT_KEYS = [
   "ratings_count",
   "reviews_count",
 ];
-const LIBRARY_STATUS_VALUES = new Set(["playing", "completed", "plan_to_play", "on_hold", "dropped"]);
-const LIBRARY_COUNT_KEYS = [...LIBRARY_STATUS_VALUES, "favorites"];
+const LIBRARY_STATUS_VALUES = new Set(["playing", "completed", "plan_to_play", "pending", "on_hold", "dropped"]);
+const LIBRARY_COUNT_KEYS = [...LIBRARY_STATUS_VALUES, "favorites", "reviewed"];
 
 export const PUBLIC_LIBRARY_CATEGORIES = [
   { key: "favorites", label: "FAVORITOS", status: null, indicator: "text-vault-yellow", glow: "rgba(255,235,59,0.7)" },
+  { key: "reviewed", label: "RESEÑADOS", status: "reviewed", indicator: "text-vault-primary", glow: "rgba(224,64,251,0.7)" },
   { key: "playing", label: "JUGANDO", status: "playing", indicator: "text-vault-cyan", glow: "rgba(0,229,255,0.7)" },
   { key: "plan_to_play", label: "POR JUGAR", status: "plan_to_play", indicator: "text-vault-primary", glow: "rgba(224,64,251,0.7)" },
   { key: "completed", label: "COMPLETADOS", status: "completed", indicator: "text-vault-green", glow: "rgba(105,255,71,0.7)" },
@@ -197,6 +198,7 @@ function validatePublicLibrary(payload) {
     if (!isNullableString(item.cover_url)) throw invalidResponseError();
     if (typeof item.status !== "string" || !LIBRARY_STATUS_VALUES.has(item.status)) throw invalidResponseError();
     if (typeof item.favorite !== "boolean") throw invalidResponseError();
+    if (typeof item.reviewed !== "boolean") throw invalidResponseError();
     return {
       game_id: item.game_id,
       external_id: item.external_id,
@@ -204,6 +206,7 @@ function validatePublicLibrary(payload) {
       cover_url: item.cover_url,
       status: item.status,
       favorite: item.favorite,
+      reviewed: item.reviewed,
     };
   });
 
