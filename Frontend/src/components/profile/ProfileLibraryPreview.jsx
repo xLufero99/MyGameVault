@@ -19,6 +19,7 @@ function formatCount(value) {
 }
 
 function matchesCategory(entry, category) {
+  if (category.key === "reviewed") return entry.reviewed === true;
   return category.status === null ? entry.favorite === true : entry.status === category.status;
 }
 

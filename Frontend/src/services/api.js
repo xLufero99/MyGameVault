@@ -116,10 +116,28 @@ export async function getReviews(gameId) {
 }
 
 export async function getReviewsByExternalId(externalId) {
-  const response = await fetch(`${API_URL}/api/reviews/external/${encodeURIComponent(externalId)}`);
+  const token = getStoredAccessToken();
+  const response = await fetch(`${API_URL}/api/reviews/external/${encodeURIComponent(externalId)}`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
   const payload = await response.json().catch(() => ([]));
   if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
   return payload;
+}
+
+export async function updateReview(reviewId, changes) {
+  const response = await fetch(`${API_URL}/api/reviews/${encodeURIComponent(reviewId)}`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${getStoredAccessToken()}` }, body: JSON.stringify(changes) });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
+  return payload;
+}
+
+export async function deleteReview(reviewId) {
+  const response = await fetch(`${API_URL}/api/reviews/${encodeURIComponent(reviewId)}`, { method: "DELETE", headers: { Authorization: `Bearer ${getStoredAccessToken()}` } });
+  if (!response.ok) { const payload = await response.json().catch(() => ({})); throw new Error(payload.detail ?? `Error HTTP: ${response.status}`); }
+}
+
+export async function toggleReviewLike(reviewId, liked) {
+  const response = await fetch(`${API_URL}/api/reviews/${encodeURIComponent(reviewId)}/like`, { method: liked ? "DELETE" : "POST", headers: { Authorization: `Bearer ${getStoredAccessToken()}` } });
+  if (!response.ok) { const payload = await response.json().catch(() => ({})); throw new Error(payload.detail ?? `Error HTTP: ${response.status}`); }
 }
 
 export async function getLibrary({ signal } = {}) {

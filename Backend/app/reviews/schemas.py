@@ -32,6 +32,8 @@ class ReviewPublicRead(BaseModel):
     content: str | None = None
     created_at: datetime
     updated_at: datetime
+    likes_count: int = 0
+    liked_by_current_user: bool = False
 
 
 class ReviewCreate(BaseModel):
@@ -56,4 +58,5 @@ class ReviewRatingCreate(BaseModel):
 
 
 class ReviewUpdate(BaseModel):
-    content: str = Field(min_length=1, max_length=5000)
+    content: str | None = Field(default=None, min_length=1, max_length=5000)
+    rating: int | None = Field(default=None, ge=1, le=10)

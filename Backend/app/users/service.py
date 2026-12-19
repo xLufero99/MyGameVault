@@ -21,6 +21,7 @@ from app.ratings.models import Rating
 from app.reviews.models import Review
 from app.users.models import ProfileVisibility, User
 from app.users.repository import UserRepository
+from app.users.username_policy import validate_username_policy
 
 
 class UserService:
@@ -29,7 +30,7 @@ class UserService:
 
     def register(self, email: str, username: str, password: str) -> User:
         normalized_email = email.strip().lower()
-        normalized_username = username.strip()
+        normalized_username = validate_username_policy(username)
 
         if self._repository.email_exists(normalized_email):
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email ya registrado")

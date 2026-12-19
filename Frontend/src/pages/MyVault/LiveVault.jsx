@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { deleteFromLibrary, getDiscoverGame, getLibrary, updateLibraryEntry } from "../../services/api";
 import { useAuth } from "../../hooks/useAuth";
 
-const STATUSES = [["all", "TODOS"], ["playing", "JUGANDO"], ["completed", "COMPLETADOS"], ["on_hold", "EN PAUSA"], ["dropped", "ABANDONADOS"], ["plan_to_play", "POR JUGAR"], ["pending", "PENDIENTES"]];
+const STATUSES = [["all", "TODOS"], ["reviewed", "RESEÑADOS"], ["playing", "JUGANDO"], ["completed", "COMPLETADOS"], ["on_hold", "EN PAUSA"], ["dropped", "ABANDONADOS"], ["plan_to_play", "POR JUGAR"], ["pending", "PENDIENTES"]];
 
 export default function LiveVault() {
   const { isAuthenticated, isAuthLoading } = useAuth();
@@ -28,8 +28,8 @@ export default function LiveVault() {
     }).then((items) => setCovers(Object.fromEntries(items || []))).catch((e) => setError(e.message)).finally(() => setLoading(false));
   }, [isAuthenticated]);
 
-  const counts = useMemo(() => Object.fromEntries(STATUSES.map(([value]) => [value, value === "all" ? entries.length : entries.filter((entry) => entry.status === value).length])), [entries]);
-  const visible = useMemo(() => filter === "all" ? entries : entries.filter((entry) => entry.status === filter), [entries, filter]);
+  const counts = useMemo(() => Object.fromEntries(STATUSES.map(([value]) => [value, value === "all" ? entries.length : value === "reviewed" ? entries.filter((entry) => entry.reviewed).length : entries.filter((entry) => entry.status === value).length])), [entries]);
+  const visible = useMemo(() => filter === "all" ? entries : filter === "reviewed" ? entries.filter((entry) => entry.reviewed) : entries.filter((entry) => entry.status === filter), [entries, filter]);
 
   async function changeEntry(entry, changes) {
     setSaving(entry.id); setError(""); setNotice("");

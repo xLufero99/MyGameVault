@@ -26,6 +26,7 @@ from app.users.schemas import (
 )
 from app.lists.models import GameListStatus, UserGameList
 from app.games.models import Game
+from app.reviews.models import Review
 from app.users.service import (
     delete_user_account,
     get_user_stats,
@@ -137,12 +138,17 @@ def public_library(
     ).all()
     counts = {
         "playing": 0, "completed": 0, "plan_to_play": 0, "pending": 0,
-        "on_hold": 0, "dropped": 0, "favorites": 0,
+        "on_hold": 0, "dropped": 0, "favorites": 0, "reviewed": 0,
     }
     all_rows = session.scalars(base).all()
+    game_ids = [row.game_id for row in all_rows]
+    reviewed_ids = set(session.scalars(select(Review.game_id).where(
+        Review.user_id == user_id, Review.deleted_at.is_(None), Review.game_id.in_(game_ids)
+    )).all()) if game_ids else set()
     for row in all_rows:
         counts[row.status.value] += 1
         counts["favorites"] += int(row.favorite)
+        counts["reviewed"] += int(row.game_id in reviewed_ids)
     items = []
     for row in rows:
         external_id = int(row.game.external_id) if row.game and row.game.external_id and row.game.external_id.isdigit() else None
@@ -153,6 +159,7 @@ def public_library(
             cover_url=row.game.cover_url,
             status=row.status.value,
             favorite=row.favorite,
+            reviewed=row.game_id in reviewed_ids,
         ))
     return PublicLibraryResponse(items=items, total=total, page=page, size=size, pages=ceil(total / size) if total else 0, counts=PublicLibraryCounts(**counts))
 

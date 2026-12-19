@@ -8,6 +8,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.users.models import ProfileVisibility, UserRole
+from app.users.username_policy import validate_username_policy
 
 
 class UserBase(BaseModel):
@@ -30,7 +31,7 @@ class UserRegister(BaseModel):
         value = value.strip()
         if not value:
             raise ValueError("Username no puede estar vacío")
-        return value
+        return validate_username_policy(value)
 
 
 class UserLogin(BaseModel):
@@ -89,6 +90,7 @@ class PublicLibraryItem(BaseModel):
     cover_url: str | None = None
     status: str
     favorite: bool = False
+    reviewed: bool = False
 
 
 class PublicLibraryCounts(BaseModel):
@@ -99,6 +101,7 @@ class PublicLibraryCounts(BaseModel):
     on_hold: int = 0
     dropped: int = 0
     favorites: int = 0
+    reviewed: int = 0
 
 
 class PublicLibraryResponse(BaseModel):
