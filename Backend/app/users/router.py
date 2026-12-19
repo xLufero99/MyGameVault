@@ -1,15 +1,19 @@
 """Rutas del módulo users."""
 
 import uuid
+import json
+from urllib.request import Request, urlopen
 from math import ceil
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.dependencies import get_optional_current_user, require_user
+from app.core.security import create_password_reset_token, decode_password_reset_token, hash_password
+from app.core.rate_limit import check_rate_limit
 from app.users.models import User
 from app.users.repository import UserRepository
 from app.users.schemas import (
@@ -22,10 +26,14 @@ from app.users.schemas import (
     UserProfileUpdate,
     UserRead,
     UserRegister,
+    PasswordResetRequest,
+    PasswordResetConfirm,
     UserStats,
+    UserSearchRead,
 )
 from app.lists.models import GameListStatus, UserGameList
 from app.games.models import Game
+from app.reviews.models import Review
 from app.users.service import (
     delete_user_account,
     get_user_stats,
@@ -36,6 +44,14 @@ from app.users.service import (
 
 router = APIRouter(tags=["auth"])
 profile_router = APIRouter(prefix="/users", tags=["users"])
+
+
+@profile_router.get("/search", response_model=list[UserSearchRead])
+def search_users(q: str = Query(default="", min_length=1, max_length=30), limit: int = Query(default=20, ge=1, le=50), session: Session = Depends(get_db)) -> list[UserSearchRead]:
+    pattern = f"%{q.strip()}%"
+    if not q.strip(): return []
+    users = session.scalars(select(User).where(User.deleted_at.is_(None), User.username.ilike(pattern)).order_by(User.username.asc()).limit(limit)).all()
+    return [{"id": item.id, "username": item.username, "avatar_url": item.avatar_url} for item in users]
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
@@ -49,13 +65,53 @@ def register(payload: UserRegister, session: Session = Depends(get_db)) -> Token
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: UserLogin, session: Session = Depends(get_db)) -> TokenResponse:
+def login(payload: UserLogin, request: Request, session: Session = Depends(get_db)) -> TokenResponse:
+    check_rate_limit(f"login-ip:{request.client.host if request.client else 'unknown'}",
+                     f"login-id:{payload.identifier.strip().lower()}")
     token, user = login_user(session, payload.identifier, payload.password)
     return TokenResponse(
         access_token=token,
         expires_in=60 * settings.access_token_expire_minutes,
         user=user,
     )
+
+
+def _send_reset_email(email: str, username: str, token: str) -> None:
+    if not settings.brevo_api_key:
+        return
+    link = f"{settings.frontend_url.rstrip('/')}/forgot-password?token={token}"
+    body = {"sender": {"name": settings.brevo_sender_name, "email": settings.brevo_sender_email},
+            "to": [{"email": email, "name": username}],
+            "subject": "Restablece tu contraseña de MyGameVault",
+            "htmlContent": f"<p>Hola {username},</p><p>Restablece tu contraseña aquí: <a href=\"{link}\">Crear nueva contraseña</a></p><p>El enlace caduca en 30 minutos.</p>"}
+    request = Request("https://api.brevo.com/v3/smtp/email", data=json.dumps(body).encode(),
+                      headers={"api-key": settings.brevo_api_key, "Content-Type": "application/json"}, method="POST")
+    with urlopen(request, timeout=10):
+        pass
+
+
+@router.post("/forgot-password")
+def forgot_password(payload: PasswordResetRequest, background_tasks: BackgroundTasks, session: Session = Depends(get_db)) -> dict[str, str]:
+    check_rate_limit(f"reset-email:{payload.email.strip().lower()}")
+    user = UserRepository(session).find_by_email(payload.email.strip().lower())
+    if user is not None and user.deleted_at is None:
+        token = create_password_reset_token(user_id=str(user.id), email=user.email)
+        background_tasks.add_task(_send_reset_email, user.email, user.username, token)
+    return {"message": "Si el correo está registrado, recibirás un enlace de recuperación."}
+
+
+@router.post("/reset-password")
+def reset_password(payload: PasswordResetConfirm, session: Session = Depends(get_db)) -> dict[str, str]:
+    try:
+        claims = decode_password_reset_token(payload.token)
+        user = UserRepository(session).get(uuid.UUID(str(claims["sub"])))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="El enlace no es válido o ha caducado") from exc
+    if user is None or user.deleted_at is not None or user.email != claims.get("email"):
+        raise HTTPException(status_code=400, detail="El enlace no es válido o ha caducado")
+    user.password_hash = hash_password(payload.password)
+    session.commit()
+    return {"message": "Contraseña actualizada correctamente."}
 
 
 @router.get("/me", response_model=UserRead)
@@ -86,6 +142,7 @@ def get_profile(
             avatar_url=profile.avatar_url,
             bio=profile.bio,
             profile_visibility=profile.profile_visibility,
+            reviewed_games_visibility=profile.reviewed_games_visibility,
             created_at=profile.created_at,
         )
 
@@ -94,6 +151,7 @@ def get_profile(
         username=profile.username,
         avatar_url=profile.avatar_url,
         profile_visibility=profile.profile_visibility,
+        reviewed_games_visibility=profile.reviewed_games_visibility,
         created_at=profile.created_at,
     )
 
@@ -127,6 +185,7 @@ def public_library(
     is_owner = viewer is not None and viewer.id == profile.id
     if profile.profile_visibility.value != "public" and not is_owner:
         raise HTTPException(status_code=403, detail="Perfil privado")
+    can_view_reviewed = is_owner or profile.reviewed_games_visibility.value == "public"
 
     base = select(UserGameList).where(UserGameList.user_id == user_id)
     total = session.scalar(select(func.count()).select_from(base.subquery())) or 0
@@ -137,12 +196,17 @@ def public_library(
     ).all()
     counts = {
         "playing": 0, "completed": 0, "plan_to_play": 0, "pending": 0,
-        "on_hold": 0, "dropped": 0, "favorites": 0,
+        "on_hold": 0, "dropped": 0, "favorites": 0, "reviewed": 0,
     }
     all_rows = session.scalars(base).all()
+    game_ids = [row.game_id for row in all_rows]
+    reviewed_ids = set(session.scalars(select(Review.game_id).where(
+        Review.user_id == user_id, Review.deleted_at.is_(None), Review.game_id.in_(game_ids)
+    )).all()) if game_ids and can_view_reviewed else set()
     for row in all_rows:
         counts[row.status.value] += 1
         counts["favorites"] += int(row.favorite)
+        counts["reviewed"] += int(row.game_id in reviewed_ids)
     items = []
     for row in rows:
         external_id = int(row.game.external_id) if row.game and row.game.external_id and row.game.external_id.isdigit() else None
@@ -153,8 +217,21 @@ def public_library(
             cover_url=row.game.cover_url,
             status=row.status.value,
             favorite=row.favorite,
+            reviewed=row.game_id in reviewed_ids,
         ))
-    return PublicLibraryResponse(items=items, total=total, page=page, size=size, pages=ceil(total / size) if total else 0, counts=PublicLibraryCounts(**counts))
+    listed_game_ids = {item.game_id for item in items}
+    review_rows = session.execute(select(Review, Game).join(Game, Game.id == Review.game_id).where(Review.user_id == user_id, Review.deleted_at.is_(None))).all() if can_view_reviewed else []
+    if not can_view_reviewed:
+        counts["reviewed"] = int(session.scalar(select(func.count(Review.id)).where(Review.user_id == user_id, Review.deleted_at.is_(None))) or 0)
+    review_only = [(review, game) for review, game in review_rows if review.game_id not in {row.game_id for row in all_rows}]
+    counts["reviewed"] += len(review_only)
+    total += len(review_only)
+    for review, game in review_rows:
+        if review.game_id in listed_game_ids:
+            continue
+        external_id = int(game.external_id) if game.external_id and game.external_id.isdigit() else None
+        items.append(PublicLibraryItem(game_id=review.game_id, external_id=external_id, title=game.title, cover_url=game.cover_url, status="reviewed", favorite=False, reviewed=True))
+    return PublicLibraryResponse(items=items, total=total, page=page, size=size, pages=ceil(total / size) if total else 0, counts=PublicLibraryCounts(**counts), reviewed_private=not can_view_reviewed)
 
 
 @profile_router.patch("/me", response_model=UserRead)
@@ -173,6 +250,7 @@ def update_profile(
             if "profile_visibility" in payload.model_fields_set
             else user.profile_visibility
         ),
+        reviewed_games_visibility=(payload.reviewed_games_visibility if "reviewed_games_visibility" in payload.model_fields_set else user.reviewed_games_visibility),
     )
 
 

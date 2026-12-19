@@ -34,3 +34,20 @@ def create_access_token(*, user_id: str, email: str, username: str, role: str) -
 
 def decode_access_token(token: str) -> dict[str, object]:
     return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+
+
+def create_password_reset_token(*, user_id: str, email: str) -> str:
+    now = datetime.now(timezone.utc)
+    return jwt.encode(
+        {"sub": user_id, "email": email, "purpose": "password_reset", "iat": now,
+         "exp": now + timedelta(minutes=30)},
+        settings.jwt_secret,
+        algorithm=settings.jwt_algorithm,
+    )
+
+
+def decode_password_reset_token(token: str) -> dict[str, object]:
+    payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    if payload.get("purpose") != "password_reset":
+        raise jwt.InvalidTokenError("Invalid reset token")
+    return payload

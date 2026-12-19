@@ -11,6 +11,7 @@ function valuesFromUser(user) {
     avatar_url: typeof user?.avatar_url === "string" ? user.avatar_url : "",
     bio: typeof user?.bio === "string" ? user.bio : "",
     profile_visibility: user?.profile_visibility === "private" ? "private" : "public",
+    reviewed_games_visibility: user?.reviewed_games_visibility === "private" ? "private" : "public",
   };
 }
 
@@ -31,6 +32,7 @@ function validateValues(values) {
   if (values.profile_visibility !== "public" && values.profile_visibility !== "private") {
     errors.profile_visibility = "Selecciona una visibilidad válida.";
   }
+  if (values.reviewed_games_visibility !== "public" && values.reviewed_games_visibility !== "private") errors.reviewed_games_visibility = "Selecciona una visibilidad válida.";
 
   return errors;
 }
@@ -38,7 +40,7 @@ function validateValues(values) {
 export default function ProfileEditForm({ user, onSubmit, onCancel }) {
   const [baseValues, setBaseValues] = useState(() => valuesFromUser(user));
   const [values, setValues] = useState(() => valuesFromUser(user));
-  const [touched, setTouched] = useState({ avatar_url: false, bio: false, profile_visibility: false });
+  const [touched, setTouched] = useState({ avatar_url: false, bio: false, profile_visibility: false, reviewed_games_visibility: false });
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [serverFieldErrors, setServerFieldErrors] = useState({});
   const [formError, setFormError] = useState("");
@@ -69,7 +71,8 @@ export default function ProfileEditForm({ user, onSubmit, onCancel }) {
   const hasChanges =
     normalizedAvatar !== baseAvatar ||
     normalizedBio !== baseBio ||
-    values.profile_visibility !== baseValues.profile_visibility;
+    values.profile_visibility !== baseValues.profile_visibility ||
+    values.reviewed_games_visibility !== baseValues.reviewed_games_visibility;
 
   function clearTransientMessages() {
     setFormError("");
@@ -131,6 +134,7 @@ export default function ProfileEditForm({ user, onSubmit, onCancel }) {
     if (values.profile_visibility !== baseValues.profile_visibility) {
       payload.profile_visibility = values.profile_visibility;
     }
+    if (values.reviewed_games_visibility !== baseValues.reviewed_games_visibility) payload.reviewed_games_visibility = values.reviewed_games_visibility;
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -144,7 +148,7 @@ export default function ProfileEditForm({ user, onSubmit, onCancel }) {
       const nextValues = valuesFromUser(updated);
       setBaseValues(nextValues);
       setValues(nextValues);
-      setTouched({ avatar_url: false, bio: false, profile_visibility: false });
+      setTouched({ avatar_url: false, bio: false, profile_visibility: false, reviewed_games_visibility: false });
       setSubmitAttempted(false);
       setServerFieldErrors({});
       setSuccessMessage("Perfil actualizado correctamente.");
@@ -311,6 +315,15 @@ export default function ProfileEditForm({ user, onSubmit, onCancel }) {
                   {visibilityError}
                 </p>
               )}
+            </div>
+
+            <div>
+              <label htmlFor="reviewed-games-visibility" className="mb-2 block font-mono-custom text-xs tracking-[0.06em] text-vault-muted sm:text-[0.82rem]">VISIBILIDAD DE LOS JUEGOS RESEÑADOS</label>
+              <select id="reviewed-games-visibility" name="reviewed_games_visibility" value={values.reviewed_games_visibility} onChange={handleChange} onBlur={handleBlur} className="w-full min-h-11 cursor-pointer border border-vault-border bg-vault-card2 px-3 py-3 font-mono-custom text-base text-vault-text outline-none transition-colors focus:border-vault-primary" disabled={isSubmitting}>
+                <option value="public">Pública</option>
+                <option value="private">Privada</option>
+              </select>
+              <p className="mt-2 font-mono-custom text-[0.68rem] leading-relaxed text-vault-muted sm:text-xs">{values.reviewed_games_visibility === "private" ? "Los visitantes solo verán que esta sección es privada." : "Los visitantes podrán ver tus juegos reseñados."}</p>
             </div>
 
             <div className="min-h-6" aria-live="polite">

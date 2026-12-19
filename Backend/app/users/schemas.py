@@ -8,6 +8,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.users.models import ProfileVisibility, UserRole
+from app.users.username_policy import validate_username_policy
 
 
 class UserBase(BaseModel):
@@ -17,6 +18,7 @@ class UserBase(BaseModel):
     bio: str | None = None
     role: UserRole = UserRole.USER
     profile_visibility: ProfileVisibility = ProfileVisibility.PUBLIC
+    reviewed_games_visibility: ProfileVisibility = ProfileVisibility.PUBLIC
 
 
 class UserRegister(BaseModel):
@@ -30,11 +32,20 @@ class UserRegister(BaseModel):
         value = value.strip()
         if not value:
             raise ValueError("Username no puede estar vacío")
-        return value
+        return validate_username_policy(value)
 
 
 class UserLogin(BaseModel):
     identifier: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str = Field(min_length=20)
     password: str = Field(min_length=8, max_length=128)
 
 
@@ -53,6 +64,14 @@ class UserRead(UserBase):
     deleted_at: datetime | None = None
 
 
+class UserSearchRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    username: str
+    avatar_url: str | None = None
+
+
 class UserProfileRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -62,6 +81,7 @@ class UserProfileRead(BaseModel):
     bio: str | None = None
     role: UserRole | None = None
     profile_visibility: ProfileVisibility
+    reviewed_games_visibility: ProfileVisibility = ProfileVisibility.PUBLIC
     created_at: datetime
     email: EmailStr | None = None
     deleted_at: datetime | None = None
@@ -71,6 +91,7 @@ class UserProfileUpdate(BaseModel):
     avatar_url: str | None = Field(default=None, max_length=500)
     bio: str | None = Field(default=None, max_length=2000)
     profile_visibility: ProfileVisibility | None = None
+    reviewed_games_visibility: ProfileVisibility | None = None
 
 
 class UserStats(BaseModel):
@@ -89,6 +110,7 @@ class PublicLibraryItem(BaseModel):
     cover_url: str | None = None
     status: str
     favorite: bool = False
+    reviewed: bool = False
 
 
 class PublicLibraryCounts(BaseModel):
@@ -99,6 +121,7 @@ class PublicLibraryCounts(BaseModel):
     on_hold: int = 0
     dropped: int = 0
     favorites: int = 0
+    reviewed: int = 0
 
 
 class PublicLibraryResponse(BaseModel):
@@ -108,3 +131,4 @@ class PublicLibraryResponse(BaseModel):
     size: int
     pages: int
     counts: PublicLibraryCounts
+    reviewed_private: bool = False

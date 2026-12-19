@@ -13,7 +13,7 @@ from app.lists.models import GameListStatus
 class UserGameListBase(BaseModel):
     user_id: uuid.UUID
     game_id: uuid.UUID
-    status: GameListStatus
+    status: str
     favorite: bool = False
     start_date: date | None = None
     end_date: date | None = None
@@ -28,6 +28,8 @@ class UserGameListRead(UserGameListBase):
     title: str | None = None
     year: int | None = None
     cover_url: str | None = None
+    reviewed: bool = False
+    reviewed: bool = False
 
 
 class UserGameListCreate(BaseModel):

@@ -45,11 +45,15 @@ class User(Base):
         server_default=UserRole.USER.value,
     )  # BR-03
     profile_visibility: Mapped[ProfileVisibility] = mapped_column(
-        Enum(ProfileVisibility, name="profile_visibility", values_callable=_enum_values),
+        Enum(ProfileVisibility, name="profile_visibility", values_callable=_enum_values, native_enum=False),
         nullable=False,
         default=ProfileVisibility.PUBLIC,
         server_default=ProfileVisibility.PUBLIC.value,
     )  # BR-04
+    reviewed_games_visibility: Mapped[ProfileVisibility] = mapped_column(
+        Enum(ProfileVisibility, name="profile_visibility", values_callable=_enum_values, native_enum=False),
+        nullable=False, default=ProfileVisibility.PUBLIC, server_default=ProfileVisibility.PUBLIC.value,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

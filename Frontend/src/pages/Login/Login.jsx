@@ -279,6 +279,12 @@ function Login() {
                 Crear cuenta
               </Link>
             </p>
+            <p className="mt-3 text-center font-mono-custom text-xs text-vault-muted">
+              ¿Olvidaste la contraseña?{" "}
+              <Link to="/forgot-password" className="text-vault-cyan hover:text-vault-primary transition-colors">
+                Recuperar
+              </Link>
+            </p>
 
             <div className="mt-6 border-t border-vault-border pt-4">
               <Link

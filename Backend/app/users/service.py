@@ -21,6 +21,7 @@ from app.ratings.models import Rating
 from app.reviews.models import Review
 from app.users.models import ProfileVisibility, User
 from app.users.repository import UserRepository
+from app.users.username_policy import validate_username_policy
 
 
 class UserService:
@@ -29,7 +30,7 @@ class UserService:
 
     def register(self, email: str, username: str, password: str) -> User:
         normalized_email = email.strip().lower()
-        normalized_username = username.strip()
+        normalized_username = validate_username_policy(username)
 
         if self._repository.email_exists(normalized_email):
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email ya registrado")
@@ -59,11 +60,14 @@ class UserService:
         avatar_url: str | None,
         bio: str | None,
         profile_visibility: ProfileVisibility | None,
+        reviewed_games_visibility: ProfileVisibility | None = None,
     ) -> User:
         user.avatar_url = avatar_url
         user.bio = bio
         if profile_visibility is not None:
             user.profile_visibility = profile_visibility
+        if reviewed_games_visibility is not None:
+            user.reviewed_games_visibility = reviewed_games_visibility
         self._repository.commit()
         return user
 
@@ -114,12 +118,14 @@ def update_user_profile(
     avatar_url: str | None,
     bio: str | None,
     profile_visibility: ProfileVisibility | None,
+    reviewed_games_visibility: ProfileVisibility | None = None,
 ) -> User:
     return UserService(UserRepository(session)).update_profile(
         user,
         avatar_url=avatar_url,
         bio=bio,
         profile_visibility=profile_visibility,
+        reviewed_games_visibility=reviewed_games_visibility,
     )
 
 

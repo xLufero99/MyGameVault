@@ -228,6 +228,22 @@ export async function loginUser({ identifier, password }) {
   return { ...payload, user };
 }
 
+export async function requestPasswordReset(email) {
+  return requestJson("/api/auth/forgot-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function resetPassword({ token, password }) {
+  return requestJson("/api/auth/reset-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, password }),
+  });
+}
+
 export async function getCurrentUser(token) {
   if (!token || typeof token !== "string") {
     throw new AuthApiError({ message: "Sesión no válida.", status: 401, code: "NO_TOKEN" });

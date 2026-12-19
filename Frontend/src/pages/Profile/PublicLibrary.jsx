@@ -93,6 +93,8 @@ async function loadAllLibrary(userId, { signal }) {
 function matchesFilter(entry, filter, query) {
   if (filter === "favorites") {
     if (!entry.favorite) return false;
+  } else if (filter === "reviewed") {
+    if (!entry.reviewed) return false;
   } else if (filter !== "all" && entry.status !== filter) {
     return false;
   }

@@ -1,0 +1,7 @@
+alembic>=1.20.0
+fastapi[standard]<0.140,>=0.136
+psycopg[binary]>=3.3.6
+pwdlib[argon2]>=0.3.1
+pydantic-settings>=2.15.0
+pyjwt>=2.14.0
+sqlalchemy>=2

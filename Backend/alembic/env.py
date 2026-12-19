@@ -13,6 +13,7 @@ import app.games.models  # noqa: F401,E402
 import app.lists.models  # noqa: F401,E402
 import app.ratings.models  # noqa: F401,E402
 import app.reviews.models  # noqa: F401,E402
+import app.reviews.likes_models  # noqa: F401,E402
 import app.users.models  # noqa: F401,E402
 from alembic import context
 from app.core.config import settings
