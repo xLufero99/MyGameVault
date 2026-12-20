@@ -90,9 +90,10 @@ export default function ScreenshotLightbox({ images, initialIndex = 0, gameName 
   const current = total > 0 ? items[safeIndex] : null;
   const loadKey = current ? `${safeIndex}|${current.src}` : '';
   const activeLoad = loadState.key === loadKey ? loadState : { key: loadKey, status: 'loading', useOriginal: false };
-  const currentSrc = current
-    ? (activeLoad.useOriginal ? current.src : getOptimizedRawgImage(current.src, 1280))
-    : '';
+  let currentSrc = '';
+  if (current) {
+    currentSrc = activeLoad.useOriginal ? current.src : getOptimizedRawgImage(current.src, 1280);
+  }
   const showNav = total > 1;
 
   useEffect(() => {
@@ -143,7 +144,7 @@ export default function ScreenshotLightbox({ images, initialIndex = 0, gameName 
         return;
       }
       const first = focusable[0];
-      const last = focusable[focusable.length - 1];
+      const last = focusable.at(-1);
       const active = document.activeElement;
       if (event.shiftKey && (active === first || active === dialogRef.current)) {
         event.preventDefault();
@@ -207,9 +208,9 @@ export default function ScreenshotLightbox({ images, initialIndex = 0, gameName 
   if (!current) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/92 p-3 sm:p-5"
-      role="dialog"
+    <dialog
+      open
+      className="fixed inset-0 z-50 m-0 h-screen w-screen max-h-none max-w-none border-0 bg-black/92 p-3 text-inherit sm:p-5"
       aria-modal="true"
       aria-labelledby={titleId}
     >
@@ -320,6 +321,6 @@ export default function ScreenshotLightbox({ images, initialIndex = 0, gameName 
           </div>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }

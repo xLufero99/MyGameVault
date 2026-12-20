@@ -2,8 +2,29 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/icono.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://media.rawg.io" />
+    <link rel="preconnect" href="%VITE_API_URL%" crossorigin />
+    <script data-api-url="%VITE_API_URL%">
+      // Start the public discovery request while the application bundle loads.
+      const apiBase = document.currentScript.dataset.apiUrl?.replace(/\/+$/, '');
+      const gameRoute = location.pathname.match(/^\/games\/(\d+)\/?$/);
+      let discoveryPath;
+      if (gameRoute) {
+        discoveryPath = `/api/games/discover/${gameRoute[1]}`;
+      } else if (location.pathname === '/games' && !location.search) {
+        discoveryPath = '/api/games/discover?page=1&size=24&ordering=-rating';
+      }
+      if (discoveryPath && apiBase?.startsWith('http')) {
+        const preload = document.createElement('link');
+        preload.rel = 'preload';
+        preload.as = 'fetch';
+        preload.crossOrigin = 'anonymous';
+        preload.href = apiBase + discoveryPath;
+        document.head.append(preload);
+      }
+    </script>
     <meta name="description" content="Explora fichas de videojuegos, descubre nuevas partidas y organiza tu biblioteca personal en MyGameVault." />
     <title>MyGameVault</title>
   </head>

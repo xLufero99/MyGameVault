@@ -37,6 +37,31 @@ function retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthori
   return true;
 }
 
+function shouldSkipProfileFailure(error, signal, active, snapshot, hadStoredToken, handleUnauthorized, setRetryKey) {
+  if (isRequestCancelled(error, signal, active)) return true;
+  return retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey);
+}
+
+function handleProfileRequestFailure(error, context) {
+  const { key, signal, isActive, snapshot, hadStoredToken, handleUnauthorized, setRetryKey, setProfileState } = context;
+  if (shouldSkipProfileFailure(error, signal, isActive(), snapshot, hadStoredToken, handleUnauthorized, setRetryKey)) return;
+  const fallback = error?.status === 401
+    ? "No se pudo verificar tu sesión. Inténtalo de nuevo."
+    : "No se pudo cargar el perfil. Inténtalo de nuevo.";
+  setProfileState({ key, status: "error", profile: null, error: feedbackError(error, fallback) });
+}
+
+function handleStatsRequestFailure(error, profile, context) {
+  const { key, signal, isActive, snapshot, hadStoredToken, handleUnauthorized, setRetryKey, setProfileState, setStatsState } = context;
+  if (shouldSkipProfileFailure(error, signal, isActive(), snapshot, hadStoredToken, handleUnauthorized, setRetryKey)) return;
+  if (error?.status === 403) {
+    setProfileState({ key, status: "success", profile: { ...profile, profile_visibility: "private", bio: null }, error: null });
+    setStatsState({ key, status: "skipped", data: null, error: null });
+    return;
+  }
+  setStatsState({ key, status: "error", data: null, error: feedbackError(error, "No se pudieron cargar las estadísticas.") });
+}
+
 function StatePanel({ title, message, onRetry, showExplore = false }) {
   return (
     <div className="animate-fade mx-auto max-w-2xl px-4 py-10 sm:py-14">
@@ -77,7 +102,9 @@ function renderProfileStatus(validUserId, isAuthLoading, currentProfile, handleR
   if (currentProfile.status === "error") {
     const isNotFound = currentProfile.error?.status === 404;
     const isForbidden = currentProfile.error?.status === 403;
-    const title = isNotFound ? "USUARIO NO ENCONTRADO" : isForbidden ? "PERFIL NO DISPONIBLE" : "NO SE PUDO CARGAR EL PERFIL";
+    let title = "NO SE PUDO CARGAR EL PERFIL";
+    if (isNotFound) title = "USUARIO NO ENCONTRADO";
+    else if (isForbidden) title = "PERFIL NO DISPONIBLE";
     return <StatePanel title={title} message={currentProfile.error?.message || "No se pudo cargar el perfil. Inténtalo de nuevo."} onRetry={handleRetry} showExplore={isNotFound || isForbidden} />;
   }
   if (!currentProfile.profile) return <StatePanel title="NO SE PUDO CARGAR EL PERFIL" message="La respuesta del servidor no contiene un perfil válido." onRetry={handleRetry} showExplore />;
@@ -120,24 +147,14 @@ export default function PublicProfile() {
     const snapshot = getSessionSnapshot();
     const hadStoredToken = Boolean(getStoredAccessToken());
     let active = true;
+    const failureContext = { key, signal: controller.signal, isActive: () => active, snapshot, hadStoredToken, handleUnauthorized, setRetryKey, setProfileState, setStatsState };
 
     async function loadProfile() {
       let profile;
       try {
         profile = await getProfile(userId, { signal: controller.signal });
       } catch (error) {
-        if (isRequestCancelled(error, controller.signal, active)) return;
-        if (retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey)) return;
-        if (error?.status === 401) {
-          setProfileState({ key, status: "error", profile: null, error: feedbackError(error, "No se pudo verificar tu sesión. Inténtalo de nuevo.") });
-          return;
-        }
-        setProfileState({
-          key,
-          status: "error",
-          profile: null,
-          error: feedbackError(error, "No se pudo cargar el perfil. Inténtalo de nuevo."),
-        });
+        handleProfileRequestFailure(error, failureContext);
         return;
       }
 
@@ -155,23 +172,7 @@ export default function PublicProfile() {
         if (!active || controller.signal.aborted) return;
         setStatsState({ key, status: "success", data: stats, error: null });
       } catch (error) {
-        if (isRequestCancelled(error, controller.signal, active)) return;
-        if (retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey)) return;
-        if (error?.status === 401) {
-          setStatsState({ key, status: "error", data: null, error: feedbackError(error, "No se pudieron cargar las estadísticas.") });
-          return;
-        }
-        if (error?.status === 403) {
-          setProfileState({ key, status: "success", profile: { ...profile, profile_visibility: "private", bio: null }, error: null });
-          setStatsState({ key, status: "skipped", data: null, error: null });
-          return;
-        }
-        setStatsState({
-          key,
-          status: "error",
-          data: null,
-          error: feedbackError(error, "No se pudieron cargar las estadísticas."),
-        });
+        handleStatsRequestFailure(error, profile, failureContext);
       }
     }
 

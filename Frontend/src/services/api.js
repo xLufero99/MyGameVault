@@ -74,8 +74,8 @@ export async function getDiscoverGame(gameId, { signal } = {}) {
   return payload;
 }
 
-export async function getGameMedia(gameId, resource) {
-  const response = await fetch(`${API_URL}/api/games/discover/${encodeURIComponent(gameId)}/${resource}`);
+export async function getGameMedia(gameId, resource, { signal } = {}) {
+  const response = await fetch(`${API_URL}/api/games/discover/${encodeURIComponent(gameId)}/${resource}`, { signal });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.detail ?? `Error HTTP: ${response.status}`);
   return payload.results ?? [];

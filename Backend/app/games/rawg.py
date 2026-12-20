@@ -82,7 +82,7 @@ def search_rawg_games(
                 _DISCOVER_CACHE.pop(oldest_key, None)
             _DISCOVER_CACHE[cache_key] = (time.monotonic(), data)
             return data
-    except (HTTPError, URLError, TimeoutError) as exc:
+    except (URLError, TimeoutError) as exc:
         raise HTTPException(status_code=502, detail=_RAWG_REQUEST_FAILED) from exc
 
 

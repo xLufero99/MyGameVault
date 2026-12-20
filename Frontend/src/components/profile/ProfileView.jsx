@@ -139,15 +139,17 @@ export default function ProfileView({
                   Miembro desde {formatMemberSince(profile.created_at)}
                 </p>
 
-                {isPrivateVisitor ? (
+                {isPrivateVisitor && (
                   <p className="mt-3 max-w-2xl font-mono-custom text-sm leading-relaxed text-vault-muted">
                     Este perfil es privado. Solo se muestra la información básica.
                   </p>
-                ) : hasBio ? (
+                )}
+                {!isPrivateVisitor && hasBio && (
                   <p className="mt-4 max-w-3xl whitespace-pre-wrap break-words font-mono-custom text-sm leading-relaxed text-vault-text/90 [overflow-wrap:anywhere] sm:text-[0.92rem]">
                     {profile.bio}
                   </p>
-                ) : (
+                )}
+                {!isPrivateVisitor && !hasBio && (
                   <p className="mt-4 font-mono-custom text-sm text-vault-muted">
                     {isOwner ? "Aún no has añadido una biografía." : "Sin biografía todavía."}
                   </p>

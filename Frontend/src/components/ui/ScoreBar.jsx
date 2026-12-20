@@ -65,13 +65,7 @@ const SCORE_BADGE_SIZES = {
 export function ScoreBadge({ score, size = 'sm', maxScore = 10 }) {
   const valid = isValidScore(score) && score <= maxScore;
   const color = scoreColor(score);
-  const normalizedColor = valid
-    ? score >= maxScore * 0.8
-      ? 'var(--px-green)'
-      : score >= maxScore * 0.6
-        ? 'var(--px-yellow)'
-        : 'var(--px-red)'
-    : color;
+  const normalizedColor = getScoreBadgeColor(score, maxScore, valid, color);
   const background = valid ? badgeBackground(score, maxScore) : SCORE_BADGE_BACKGROUNDS.neutral;
   const sz = SCORE_BADGE_SIZES[size] || SCORE_BADGE_SIZES.sm;
   const label = valid ? score.toFixed(1) : '—';
@@ -92,4 +86,11 @@ export function ScoreBadge({ score, size = 'sm', maxScore = 10 }) {
       <span aria-hidden="true">{label}</span>
     </span>
   );
+}
+
+function getScoreBadgeColor(score, maxScore, valid, fallbackColor) {
+  if (!valid) return fallbackColor;
+  if (score >= maxScore * 0.8) return 'var(--px-green)';
+  if (score >= maxScore * 0.6) return 'var(--px-yellow)';
+  return 'var(--px-red)';
 }

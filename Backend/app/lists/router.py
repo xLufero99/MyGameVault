@@ -28,7 +28,7 @@ def _read_entry(entry: UserGameList) -> UserGameListRead:
     return result.model_copy(update={"external_id": external_id, "title": entry.game.title, "year": entry.game.year, "cover_url": entry.game.cover_url})
 
 
-@router.post("", response_model=UserGameListRead, status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED)
 def add_game(
     payload: UserGameListCreate,
     user: User = Depends(require_user),
@@ -46,7 +46,7 @@ def add_game(
     return _read_entry(entry)
 
 
-@router.get("", response_model=list[UserGameListRead])
+@router.get("")
 def list_library(
     user: User = Depends(require_user), session: Session = Depends(get_db)
 ) -> list[UserGameListRead]:
@@ -69,7 +69,7 @@ def list_library(
     return result
 
 
-@router.patch("/{entry_id}", response_model=UserGameListRead)
+@router.patch("/{entry_id}", responses={404: {"description": "Elemento no encontrado"}})
 def update_game(
     entry_id: uuid.UUID,
     payload: UserGameListUpdate,
@@ -84,7 +84,11 @@ def update_game(
     return _read_entry(UserGameListService(repository).update(entry, **values))
 
 
-@router.delete("/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{entry_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={404: {"description": "Elemento no encontrado"}},
+)
 def remove_game(
     entry_id: uuid.UUID,
     user: User = Depends(require_user),

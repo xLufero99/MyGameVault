@@ -37,7 +37,7 @@ def list_reviews_by_external_id(external_id: int, session: Session = Depends(get
     return ReviewRepository(session).list_for_game(game.id, current_user.id if current_user else None)
 
 
-@router.post("/with-rating", response_model=dict, status_code=status.HTTP_201_CREATED)
+@router.post("/with-rating", status_code=status.HTTP_201_CREATED)
 def add_review_with_rating(
     payload: ReviewRatingCreate,
     user: User = Depends(require_user),
@@ -70,7 +70,11 @@ def add_review_with_rating(
     }
 
 
-@router.get("/games/{game_id}", response_model=list[ReviewPublicRead])
+@router.get(
+    "/games/{game_id}",
+    response_model=list[ReviewPublicRead],
+    responses={404: {"description": "Juego no encontrado"}},
+)
 def list_reviews(game_id: uuid.UUID, session: Session = Depends(get_db), current_user: User | None = Depends(get_optional_current_user)) -> list[dict]:
     if session.get(Game, game_id) is None:
         raise HTTPException(status_code=404, detail="Juego no encontrado")
@@ -87,7 +91,11 @@ def add_review(
     return create_review(session, user.id, game_id, payload.content)
 
 
-@router.patch("/{review_id}", response_model=ReviewRead)
+@router.patch(
+    "/{review_id}",
+    response_model=ReviewRead,
+    responses={404: {"description": "Reseña no encontrada"}},
+)
 def update_review(
     review_id: uuid.UUID,
     payload: ReviewUpdate,
@@ -110,7 +118,11 @@ def update_review(
     return review
 
 
-@router.delete("/{review_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{review_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={404: {"description": "Reseña no encontrada"}},
+)
 def delete_review(
     review_id: uuid.UUID,
     user: User = Depends(require_user),
@@ -123,7 +135,11 @@ def delete_review(
     ReviewService(repository).delete(review)
 
 
-@router.post("/{review_id}/like", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/{review_id}/like",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={404: {"description": "Reseña no encontrada"}},
+)
 def like_review(review_id: uuid.UUID, user: User = Depends(require_user), session: Session = Depends(get_db)) -> None:
     review = session.get(Review, review_id)
     if review is None or review.deleted_at is not None:

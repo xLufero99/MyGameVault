@@ -6,6 +6,58 @@ import { useAuth } from "../../hooks/useAuth";
 const STATUSES = [["all", "TODOS"], ["reviewed", "RESEÑADOS"], ["playing", "JUGANDO"], ["completed", "COMPLETADOS"], ["on_hold", "EN PAUSA"], ["dropped", "ABANDONADOS"], ["plan_to_play", "POR JUGAR"], ["pending", "PENDIENTES"]];
 const SORTS = [["updated_desc", "RECIENTES"], ["title_asc", "TÍTULO A-Z"], ["year_desc", "AÑO (NUEVO)"], ["year_asc", "AÑO (VIEJO)"]];
 
+function isReviewedEntry(entry) {
+  return entry.reviewed === true || entry.status === "reviewed";
+}
+
+function filterEntries(entries, status) {
+  if (status === "all") return entries;
+  if (status === "reviewed") return entries.filter(isReviewedEntry);
+  return entries.filter((entry) => entry.status === status);
+}
+
+function countEntries(entries, status) {
+  return filterEntries(entries, status).length;
+}
+
+function compareByTitle(a, b) {
+  return (a.title || "").localeCompare(b.title || "", "es", { sensitivity: "base" });
+}
+
+function compareByDate(a, b) {
+  return new Date(b.updated_at || 0) - new Date(a.updated_at || 0);
+}
+
+function normalizedYear(entry, fallback) {
+  const year = Number(entry.year);
+  return entry.year != null && entry.year !== "" && Number.isFinite(year) ? year : fallback;
+}
+
+function compareByYear(a, b, direction) {
+  const fallback = direction === "asc" ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
+  const ay = normalizedYear(a, fallback);
+  const by = normalizedYear(b, fallback);
+  if (ay === by) return 0;
+  return direction === "asc" ? ay - by : by - ay;
+}
+
+function sortEntries(entries, sortBy) {
+  const sorted = [...entries];
+  if (sortBy === "title_asc") sorted.sort((a, b) => compareByTitle(a, b) || compareByDate(a, b));
+  else if (sortBy === "year_desc") sorted.sort((a, b) => compareByYear(a, b, "desc") || compareByTitle(a, b));
+  else if (sortBy === "year_asc") sorted.sort((a, b) => compareByYear(a, b, "asc") || compareByTitle(a, b));
+  else sorted.sort(compareByDate);
+  return sorted;
+}
+
+function filterByControls(entries, status, query, onlyFavorites, sortBy) {
+  let items = filterEntries(entries, status);
+  if (onlyFavorites) items = items.filter((entry) => entry.favorite);
+  const search = query.trim().toLowerCase();
+  if (search) items = items.filter((entry) => (entry.title || "").toLowerCase().includes(search));
+  return sortEntries(items, sortBy);
+}
+
 export default function LiveVault() {
   const { isAuthenticated, isAuthLoading } = useAuth();
   const navigate = useNavigate();
@@ -32,27 +84,18 @@ export default function LiveVault() {
     }).then((items) => setCovers(Object.fromEntries(items || []))).catch((e) => setError(e.message)).finally(() => setLoading(false));
   }, [isAuthenticated]);
 
-  const isReviewed = (entry) => entry.reviewed === true || entry.status === "reviewed";
-  const counts = useMemo(() => Object.fromEntries(STATUSES.map(([value]) => [value, value === "all" ? entries.length : value === "reviewed" ? entries.filter(isReviewed).length : entries.filter((entry) => entry.status === value).length])), [entries]);
+  const counts = useMemo(
+    () => Object.fromEntries(STATUSES.map(([value]) => [value, countEntries(entries, value)])),
+    [entries],
+  );
   const hasActiveControls = query.trim() !== "" || onlyFavorites || sortBy !== "updated_desc" || filter !== "all";
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    let items = filter === "all" ? entries : filter === "reviewed" ? entries.filter(isReviewed) : entries.filter((entry) => entry.status === filter);
-    if (onlyFavorites) items = items.filter((entry) => entry.favorite);
-    if (q) items = items.filter((entry) => (entry.title || "").toLowerCase().includes(q));
-    const sorted = [...items];
-    sorted.sort((a, b) => {
-      if (sortBy === "title_asc") return (a.title || "").localeCompare(b.title || "", "es", { sensitivity: "base" }) || new Date(b.updated_at || 0) - new Date(a.updated_at || 0);
-      if (sortBy === "year_desc") return (Number(b.year) || -1) - (Number(a.year) || -1) === 0 ? (a.title || "").localeCompare(b.title || "", "es", { sensitivity: "base" }) : (Number(b.year) || -1) - (Number(a.year) || -1);
-      if (sortBy === "year_asc") {
-        const ay = Number.isFinite(Number(a.year)) ? Number(a.year) : Number.POSITIVE_INFINITY;
-        const by = Number.isFinite(Number(b.year)) ? Number(b.year) : Number.POSITIVE_INFINITY;
-        return ay === by ? (a.title || "").localeCompare(b.title || "", "es", { sensitivity: "base" }) : ay - by;
-      }
-      return new Date(b.updated_at || 0) - new Date(a.updated_at || 0);
-    });
-    return sorted;
-  }, [entries, filter, onlyFavorites, query, sortBy]);
+  const visible = useMemo(
+    () => filterByControls(entries, filter, query, onlyFavorites, sortBy),
+    [entries, filter, query, onlyFavorites, sortBy],
+  );
+  const emptyMessage = entries.length
+    ? "No hay juegos que coincidan con tu búsqueda o filtros."
+    : "Aún no tienes juegos en tu biblioteca.";
 
   async function changeEntry(entry, changes) {
     setSaving(entry.id); setError(""); setNotice("");
@@ -90,6 +133,6 @@ export default function LiveVault() {
       <button type="button" onClick={clearControls} disabled={!hasActiveControls} className={`border px-3 py-2 font-mono-custom text-xs ${hasActiveControls ? "border-vault-border text-vault-muted hover:border-vault-primary hover:text-vault-primary" : "cursor-not-allowed border-vault-border/60 text-vault-muted/40"}`}>LIMPIAR FILTROS</button>
     </div>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-2 font-mono-custom text-[0.68rem] text-vault-muted"><span>MOSTRANDO {visible.length} DE {entries.length} JUEGOS</span>{hasActiveControls && <span>FILTROS ACTIVOS</span>}</div>
-    {visible.length === 0 ? <div className="border border-vault-border bg-vault-card p-10 text-center text-vault-muted">{entries.length ? "No hay juegos que coincidan con tu búsqueda o filtros." : "Aún no tienes juegos en tu biblioteca."} {entries.length > 0 && hasActiveControls && <button type="button" onClick={clearControls} className="ml-2 underline decoration-vault-primary/60 underline-offset-4 hover:text-vault-primary">Limpiar filtros</button>}</div> : <div className="space-y-3">{visible.map((entry) => <article key={entry.id} className="flex flex-wrap items-center justify-between gap-4 border border-vault-border bg-vault-card p-4"><div className="flex min-w-0 items-center gap-4"><div className="h-20 w-14 shrink-0 overflow-hidden border border-vault-border bg-vault-bg">{covers[entry.external_id] ? <img src={covers[entry.external_id]} alt={`Portada de ${entry.title || "juego"}`} className="h-full w-full object-cover" loading="lazy" /> : <span className="flex h-full items-center justify-center font-pixel text-vault-primary">?</span>}</div><div><Link to={`/games/${entry.external_id ?? entry.game_id}`} className="font-semibold text-vault-text hover:text-vault-primary">{entry.title || "Juego sin título"}</Link><p className="mt-1 font-mono-custom text-xs text-vault-muted">{entry.year || "Año N/D"} · actualizado {new Date(entry.updated_at).toLocaleDateString()}</p><div className="mt-2 flex flex-wrap gap-2"><select value={entry.status === "reviewed" ? "pending" : entry.status} disabled={saving === entry.id || entry.status === "reviewed"} onChange={(event) => changeEntry(entry, { status: event.target.value })} className="border border-vault-border bg-vault-bg px-2 py-1 text-xs text-vault-muted"><option value="playing">JUGANDO</option><option value="completed">COMPLETADO</option><option value="on_hold">EN PAUSA</option><option value="dropped">ABANDONADO</option><option value="plan_to_play">POR JUGAR</option><option value="pending">PENDIENTE</option></select><button type="button" disabled={saving === entry.id || entry.status === "reviewed"} onClick={() => changeEntry(entry, { favorite: !entry.favorite })} className={`border px-2 py-1 text-xs ${entry.favorite ? "border-vault-yellow text-vault-yellow" : "border-vault-border text-vault-muted"}`}>{entry.favorite ? "★ FAVORITO" : "☆ FAVORITO"}</button>{(entry.reviewed || entry.status === "reviewed") && <span className="border border-vault-green px-2 py-1 text-xs text-vault-green">✓ RESEÑADO</span>}</div></div></div>{entry.status !== "reviewed" && <button type="button" disabled={saving === entry.id} onClick={() => removeEntry(entry)} className="border border-vault-border px-3 py-2 font-mono-custom text-xs text-vault-muted hover:border-vault-red hover:text-vault-red">{saving === entry.id ? "GUARDANDO" : "ELIMINAR"}</button>}</article>)}</div>}
+    {visible.length === 0 ? <div className="border border-vault-border bg-vault-card p-10 text-center text-vault-muted">{emptyMessage} {entries.length > 0 && hasActiveControls && <button type="button" onClick={clearControls} className="ml-2 underline decoration-vault-primary/60 underline-offset-4 hover:text-vault-primary">Limpiar filtros</button>}</div> : <div className="space-y-3">{visible.map((entry) => <article key={entry.id} className="flex flex-wrap items-center justify-between gap-4 border border-vault-border bg-vault-card p-4"><div className="flex min-w-0 items-center gap-4"><div className="h-20 w-14 shrink-0 overflow-hidden border border-vault-border bg-vault-bg">{covers[entry.external_id] ? <img src={covers[entry.external_id]} alt={`Portada de ${entry.title || "juego"}`} className="h-full w-full object-cover" loading="lazy" /> : <span className="flex h-full items-center justify-center font-pixel text-vault-primary">?</span>}</div><div><Link to={`/games/${entry.external_id ?? entry.game_id}`} className="font-semibold text-vault-text hover:text-vault-primary">{entry.title || "Juego sin título"}</Link><p className="mt-1 font-mono-custom text-xs text-vault-muted">{entry.year || "Año N/D"} · actualizado {new Date(entry.updated_at).toLocaleDateString()}</p><div className="mt-2 flex flex-wrap gap-2"><select value={entry.status === "reviewed" ? "pending" : entry.status} disabled={saving === entry.id || entry.status === "reviewed"} onChange={(event) => changeEntry(entry, { status: event.target.value })} className="border border-vault-border bg-vault-bg px-2 py-1 text-xs text-vault-muted"><option value="playing">JUGANDO</option><option value="completed">COMPLETADO</option><option value="on_hold">EN PAUSA</option><option value="dropped">ABANDONADO</option><option value="plan_to_play">POR JUGAR</option><option value="pending">PENDIENTE</option></select><button type="button" disabled={saving === entry.id || entry.status === "reviewed"} onClick={() => changeEntry(entry, { favorite: !entry.favorite })} className={`border px-2 py-1 text-xs ${entry.favorite ? "border-vault-yellow text-vault-yellow" : "border-vault-border text-vault-muted"}`}>{entry.favorite ? "★ FAVORITO" : "☆ FAVORITO"}</button>{(entry.reviewed || entry.status === "reviewed") && <span className="border border-vault-green px-2 py-1 text-xs text-vault-green">✓ RESEÑADO</span>}</div></div></div>{entry.status !== "reviewed" && <button type="button" disabled={saving === entry.id} onClick={() => removeEntry(entry)} className="border border-vault-border px-3 py-2 font-mono-custom text-xs text-vault-muted hover:border-vault-red hover:text-vault-red">{saving === entry.id ? "GUARDANDO" : "ELIMINAR"}</button>}</article>)}</div>}
   </div>;
 }

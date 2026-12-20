@@ -50,6 +50,39 @@ function retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthori
   return true;
 }
 
+function shouldSkipLibraryFailure(error, signal, active, authContext) {
+  if (isRequestCancelled(error, signal, active)) return true;
+  return retryAfterUnauthorized(error, ...authContext);
+}
+
+function setProfileLoadFailure(error, context) {
+  const { key, signal, active, snapshot, hadStoredToken, handleUnauthorized, setRetryKey, setViewState } = context;
+  if (shouldSkipLibraryFailure(error, signal, active, [snapshot, hadStoredToken, handleUnauthorized, setRetryKey])) return;
+  setViewState({
+    key,
+    status: "error",
+    profile: null,
+    data: null,
+    error: feedbackError(error, "No se pudo cargar el perfil. Inténtalo de nuevo."),
+  });
+}
+
+function setLibraryLoadFailure(error, profile, context) {
+  const { key, signal, active, snapshot, hadStoredToken, handleUnauthorized, setRetryKey, setViewState } = context;
+  if (shouldSkipLibraryFailure(error, signal, active, [snapshot, hadStoredToken, handleUnauthorized, setRetryKey])) return;
+  if (error?.status === 403) {
+    setViewState({ key, status: "private", profile, data: null, error: null });
+    return;
+  }
+  setViewState({
+    key,
+    status: "error",
+    profile,
+    data: null,
+    error: feedbackError(error, "No se pudo cargar la biblioteca. Inténtalo de nuevo."),
+  });
+}
+
 function coverKey(entry) {
   if (entry?.external_id !== null && entry?.external_id !== undefined) return `external-${entry.external_id}`;
   if (entry?.game_id) return `game-${entry.game_id}`;
@@ -224,6 +257,163 @@ function LibraryCard({ entry, coverUrl }) {
   );
 }
 
+function PublicLibraryContent({ profile, username, data, isOwner, backHref, filterOptions, activeFilter, setParam, search, resultStart, resultEnd, filteredItems, currentPage, totalPages, visibleItems, covers, handlePageChange }) {
+  return (
+    <div className="animate-fade">
+      <section className="relative overflow-hidden border-b border-vault-border">
+        <div className="absolute inset-0 bg-vault-card2" aria-hidden="true" />
+        <div
+          className="absolute inset-0"
+          aria-hidden="true"
+          style={{
+            background:
+              "radial-gradient(ellipse at 15% 0%, rgba(224,64,251,0.18), transparent 55%), radial-gradient(ellipse at 90% 25%, rgba(0,229,255,0.12), transparent 45%), linear-gradient(180deg, rgba(18,18,30,0.25) 0%, #0a0a0f 100%)",
+          }}
+        />
+        <div className="scanlines absolute inset-0 opacity-30" aria-hidden="true" />
+        <div className="relative mx-auto max-w-7xl px-4 pb-6 pt-8 sm:px-6 sm:pb-8 sm:pt-10 lg:px-8">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex min-w-0 items-end gap-4">
+              <Avatar src={profile.avatar_url} username={username} size="sm" />
+              <div className="min-w-0 pb-1">
+                <p className="font-mono-custom text-[0.68rem] tracking-[0.08em] text-vault-primary sm:text-xs">&gt; BIBLIOTECA PÚBLICA</p>
+                <h1 className="mt-2 break-words font-mono-custom text-xl font-bold leading-tight text-vault-text [overflow-wrap:anywhere] sm:text-2xl">
+                  {username}
+                </h1>
+                <p className="mt-2 font-mono-custom text-xs leading-relaxed text-vault-muted sm:text-[0.82rem]">
+                  {formatCount(data.total)} {data.total === 1 ? "juego registrado" : "juegos registrados"}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to={backHref}
+                className="inline-flex items-center border border-vault-border px-3 py-2 font-mono-custom text-[0.68rem] text-vault-text transition-colors hover:border-vault-primary hover:text-vault-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary sm:text-[0.76rem]"
+              >
+                {isOwner ? "VOLVER AL PERFIL" : "VER PERFIL"} &gt;
+              </Link>
+              {isOwner && (
+                <Link
+                  to="/vault"
+                  className="inline-flex items-center border border-vault-primary px-3 py-2 font-mono-custom text-[0.68rem] text-vault-primary transition-colors hover:bg-vault-primary hover:text-vault-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary sm:text-[0.76rem]"
+                >
+                  EDITAR BIBLIOTECA &gt;
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+        <section aria-labelledby="public-library-heading" className="mb-6">
+          <h2 id="public-library-heading" className="sr-only">Biblioteca de {username}</h2>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <fieldset className="flex flex-wrap gap-2">
+              <legend className="sr-only">Filtrar biblioteca</legend>
+              {filterOptions.map((option) => (
+                <button
+                  key={option.key}
+                  type="button"
+                  aria-pressed={activeFilter === option.key}
+                  onClick={() => setParam("filter", option.key === "all" ? "" : option.key)}
+                  className={`border px-3 py-2 font-mono-custom text-[0.66rem] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary sm:text-[0.72rem] ${
+                    activeFilter === option.key
+                      ? "border-vault-primary bg-vault-primary/10 text-vault-primary"
+                      : "border-vault-border bg-vault-card text-vault-muted hover:border-vault-cyan hover:text-vault-cyan"
+                  }`}
+                >
+                  {option.label} <span className="opacity-70">{formatCount(option.count)}</span>
+                </button>
+              ))}
+            </fieldset>
+            <label className="block w-full lg:max-w-xs">
+              <span className="sr-only">Buscar en la biblioteca</span>
+              <input
+                type="search"
+                value={search}
+                maxLength={100}
+                placeholder="Buscar en la biblioteca"
+                onChange={(event) => setParam("q", event.target.value)}
+                className="w-full border border-vault-border bg-vault-card px-3 py-2 font-mono-custom text-xs text-vault-text placeholder:text-vault-muted focus:border-vault-cyan focus:outline-none"
+              />
+            </label>
+          </div>
+        </section>
+
+        {!data.isComplete && (
+          <output aria-live="polite" className="mb-5 block border border-vault-yellow/40 bg-vault-yellow/10 px-3 py-2 font-mono-custom text-[0.68rem] leading-relaxed text-vault-yellow sm:text-xs">
+            Mostrando los primeros {formatCount(data.loadedPages * FETCH_PAGE_SIZE)} juegos de {formatCount(data.total)}. Los filtros y la búsqueda aplican solo a los juegos cargados.
+          </output>
+        )}
+
+        {data.total === 0 ? (
+          <div className="border border-vault-border bg-vault-card p-6 text-center sm:p-8">
+            <p className="font-mono-custom text-sm text-vault-muted">
+              {isOwner ? "Todavía no tienes juegos en tu biblioteca." : "Este usuario todavía no tiene juegos en su biblioteca."}
+            </p>
+            {isOwner && (
+              <Link
+                to="/games"
+                className="mt-5 inline-flex items-center border border-vault-primary px-4 py-2.5 font-mono-custom text-[0.72rem] text-vault-primary transition-all hover:bg-vault-primary hover:text-vault-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+              >
+                EXPLORAR CATÁLOGO &gt;
+              </Link>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 font-mono-custom text-[0.68rem] text-vault-muted sm:text-xs">
+              <p>
+                {formatCount(resultStart)}–{formatCount(resultEnd)} de {formatCount(filteredItems.length)}
+                {activeFilter !== "all" || search ? " en esta vista" : ""}
+              </p>
+              <p>PÁGINA {currentPage} / {totalPages}</p>
+            </div>
+
+            {visibleItems.length === 0 ? (
+              <div className="border border-vault-border bg-vault-card p-6 text-center">
+                <p className="font-mono-custom text-xs leading-relaxed text-vault-muted sm:text-[0.82rem]">
+                  No hay juegos que coincidan con este filtro o búsqueda.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+                {visibleItems.map((entry) => (
+                  <LibraryCard key={coverKey(entry) ?? entry.game_id} entry={entry} coverUrl={covers[coverKey(entry)] ?? entry.cover_url} />
+                ))}
+              </div>
+            )}
+
+            {totalPages > 1 && (
+              <nav className="mt-6 flex items-center justify-center gap-3" aria-label="Paginación de biblioteca">
+                <button
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  className="border border-vault-border px-3 py-2 font-mono-custom text-[0.68rem] text-vault-text transition-colors hover:border-vault-primary hover:text-vault-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-vault-border disabled:hover:text-vault-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                >
+                  ANTERIOR
+                </button>
+                <span className="font-mono-custom text-xs text-vault-muted">{currentPage} / {totalPages}</span>
+                <button
+                  type="button"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  className="border border-vault-border px-3 py-2 font-mono-custom text-[0.68rem] text-vault-text transition-colors hover:border-vault-primary hover:text-vault-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-vault-border disabled:hover:text-vault-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                >
+                  SIGUIENTE
+                </button>
+              </nav>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+
+}
+
 export default function PublicLibrary() {
   const { userId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -256,21 +446,14 @@ export default function PublicLibrary() {
     const snapshot = getSessionSnapshot();
     const hadStoredToken = Boolean(getStoredAccessToken());
     let active = true;
+    const failureContext = { key, signal: controller.signal, get active() { return active; }, snapshot, hadStoredToken, handleUnauthorized, setRetryKey, setViewState };
 
     async function load() {
       let profile;
       try {
         profile = await getProfile(userId, { signal: controller.signal });
       } catch (error) {
-        if (isRequestCancelled(error, controller.signal, active)) return;
-        if (retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey)) return;
-        setViewState({
-          key,
-          status: "error",
-          profile: null,
-          data: null,
-          error: feedbackError(error, "No se pudo cargar el perfil. Inténtalo de nuevo."),
-        });
+        setProfileLoadFailure(error, failureContext);
         return;
       }
 
@@ -286,19 +469,7 @@ export default function PublicLibrary() {
         if (!active || controller.signal.aborted) return;
         setViewState({ key, status: "success", profile, data, error: null });
       } catch (error) {
-        if (isRequestCancelled(error, controller.signal, active)) return;
-        if (retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey)) return;
-        if (error?.status === 403) {
-          setViewState({ key, status: "private", profile, data: null, error: null });
-          return;
-        }
-        setViewState({
-          key,
-          status: "error",
-          profile,
-          data: null,
-          error: feedbackError(error, "No se pudo cargar la biblioteca. Inténtalo de nuevo."),
-        });
+        setLibraryLoadFailure(error, profile, failureContext);
       }
     }
 
@@ -392,156 +563,4 @@ export default function PublicLibrary() {
   const resultStart = filteredItems.length === 0 ? 0 : (currentPage - 1) * CLIENT_PAGE_SIZE + 1;
   const resultEnd = Math.min(currentPage * CLIENT_PAGE_SIZE, filteredItems.length);
 
-  return (
-    <div className="animate-fade">
-      <section className="relative overflow-hidden border-b border-vault-border">
-        <div className="absolute inset-0 bg-vault-card2" aria-hidden="true" />
-        <div
-          className="absolute inset-0"
-          aria-hidden="true"
-          style={{
-            background:
-              "radial-gradient(ellipse at 15% 0%, rgba(224,64,251,0.18), transparent 55%), radial-gradient(ellipse at 90% 25%, rgba(0,229,255,0.12), transparent 45%), linear-gradient(180deg, rgba(18,18,30,0.25) 0%, #0a0a0f 100%)",
-          }}
-        />
-        <div className="scanlines absolute inset-0 opacity-30" aria-hidden="true" />
-        <div className="relative mx-auto max-w-7xl px-4 pb-6 pt-8 sm:px-6 sm:pb-8 sm:pt-10 lg:px-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex min-w-0 items-end gap-4">
-              <Avatar src={profile.avatar_url} username={username} size="sm" />
-              <div className="min-w-0 pb-1">
-                <p className="font-mono-custom text-[0.68rem] tracking-[0.08em] text-vault-primary sm:text-xs">&gt; BIBLIOTECA PÚBLICA</p>
-                <h1 className="mt-2 break-words font-mono-custom text-xl font-bold leading-tight text-vault-text [overflow-wrap:anywhere] sm:text-2xl">
-                  {username}
-                </h1>
-                <p className="mt-2 font-mono-custom text-xs leading-relaxed text-vault-muted sm:text-[0.82rem]">
-                  {formatCount(data.total)} {data.total === 1 ? "juego registrado" : "juegos registrados"}
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                to={backHref}
-                className="inline-flex items-center border border-vault-border px-3 py-2 font-mono-custom text-[0.68rem] text-vault-text transition-colors hover:border-vault-primary hover:text-vault-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary sm:text-[0.76rem]"
-              >
-                {isOwner ? "VOLVER AL PERFIL" : "VER PERFIL"} &gt;
-              </Link>
-              {isOwner && (
-                <Link
-                  to="/vault"
-                  className="inline-flex items-center border border-vault-primary px-3 py-2 font-mono-custom text-[0.68rem] text-vault-primary transition-colors hover:bg-vault-primary hover:text-vault-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary sm:text-[0.76rem]"
-                >
-                  EDITAR BIBLIOTECA &gt;
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-        <section aria-labelledby="public-library-heading" className="mb-6">
-          <h2 id="public-library-heading" className="sr-only">Biblioteca de {username}</h2>
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar biblioteca">
-              {filterOptions.map((option) => (
-                <button
-                  key={option.key}
-                  type="button"
-                  aria-pressed={activeFilter === option.key}
-                  onClick={() => setParam("filter", option.key === "all" ? "" : option.key)}
-                  className={`border px-3 py-2 font-mono-custom text-[0.66rem] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary sm:text-[0.72rem] ${
-                    activeFilter === option.key
-                      ? "border-vault-primary bg-vault-primary/10 text-vault-primary"
-                      : "border-vault-border bg-vault-card text-vault-muted hover:border-vault-cyan hover:text-vault-cyan"
-                  }`}
-                >
-                  {option.label} <span className="opacity-70">{formatCount(option.count)}</span>
-                </button>
-              ))}
-            </div>
-            <label className="block w-full lg:max-w-xs">
-              <span className="sr-only">Buscar en la biblioteca</span>
-              <input
-                type="search"
-                value={search}
-                maxLength={100}
-                placeholder="Buscar en la biblioteca"
-                onChange={(event) => setParam("q", event.target.value)}
-                className="w-full border border-vault-border bg-vault-card px-3 py-2 font-mono-custom text-xs text-vault-text placeholder:text-vault-muted focus:border-vault-cyan focus:outline-none"
-              />
-            </label>
-          </div>
-        </section>
-
-        {!data.isComplete && (
-          <p role="status" className="mb-5 border border-vault-yellow/40 bg-vault-yellow/10 px-3 py-2 font-mono-custom text-[0.68rem] leading-relaxed text-vault-yellow sm:text-xs">
-            Mostrando los primeros {formatCount(data.loadedPages * FETCH_PAGE_SIZE)} juegos de {formatCount(data.total)}. Los filtros y la búsqueda aplican solo a los juegos cargados.
-          </p>
-        )}
-
-        {data.total === 0 ? (
-          <div className="border border-vault-border bg-vault-card p-6 text-center sm:p-8">
-            <p className="font-mono-custom text-sm text-vault-muted">
-              {isOwner ? "Todavía no tienes juegos en tu biblioteca." : "Este usuario todavía no tiene juegos en su biblioteca."}
-            </p>
-            {isOwner && (
-              <Link
-                to="/games"
-                className="mt-5 inline-flex items-center border border-vault-primary px-4 py-2.5 font-mono-custom text-[0.72rem] text-vault-primary transition-all hover:bg-vault-primary hover:text-vault-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
-              >
-                EXPLORAR CATÁLOGO &gt;
-              </Link>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 font-mono-custom text-[0.68rem] text-vault-muted sm:text-xs">
-              <p>
-                {formatCount(resultStart)}–{formatCount(resultEnd)} de {formatCount(filteredItems.length)}
-                {activeFilter !== "all" || search ? " en esta vista" : ""}
-              </p>
-              <p>PÁGINA {currentPage} / {totalPages}</p>
-            </div>
-
-            {visibleItems.length === 0 ? (
-              <div className="border border-vault-border bg-vault-card p-6 text-center">
-                <p className="font-mono-custom text-xs leading-relaxed text-vault-muted sm:text-[0.82rem]">
-                  No hay juegos que coincidan con este filtro o búsqueda.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-                {visibleItems.map((entry) => (
-                  <LibraryCard key={coverKey(entry) ?? entry.game_id} entry={entry} coverUrl={covers[coverKey(entry)] ?? entry.cover_url} />
-                ))}
-              </div>
-            )}
-
-            {totalPages > 1 && (
-              <nav className="mt-6 flex items-center justify-center gap-3" aria-label="Paginación de biblioteca">
-                <button
-                  type="button"
-                  disabled={currentPage <= 1}
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  className="border border-vault-border px-3 py-2 font-mono-custom text-[0.68rem] text-vault-text transition-colors hover:border-vault-primary hover:text-vault-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-vault-border disabled:hover:text-vault-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
-                >
-                  ANTERIOR
-                </button>
-                <span className="font-mono-custom text-xs text-vault-muted">{currentPage} / {totalPages}</span>
-                <button
-                  type="button"
-                  disabled={currentPage >= totalPages}
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  className="border border-vault-border px-3 py-2 font-mono-custom text-[0.68rem] text-vault-text transition-colors hover:border-vault-primary hover:text-vault-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-vault-border disabled:hover:text-vault-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
-                >
-                  SIGUIENTE
-                </button>
-              </nav>
-            )}
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
+  return <PublicLibraryContent profile={profile} username={username} data={data} isOwner={isOwner} backHref={backHref} filterOptions={filterOptions} activeFilter={activeFilter} setParam={setParam} search={search} resultStart={resultStart} resultEnd={resultEnd} filteredItems={filteredItems} currentPage={currentPage} totalPages={totalPages} visibleItems={visibleItems} covers={covers} handlePageChange={handlePageChange} />;}

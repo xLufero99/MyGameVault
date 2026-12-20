@@ -1,4 +1,13 @@
-﻿import { getStoredAccessToken as getStoredAccessTokenValue, clearStoredAccessToken as clearStoredAccessTokenValue, storeAccessToken as storeAccessTokenValue, getStoredAuthSession, storeAuthSession, isSessionExpired, getJwtExpirationMs, computeAccessTokenExpiresAtMs } from "./authStorage";
+﻿export {
+  getStoredAccessToken,
+  clearStoredAccessToken,
+  storeAccessToken,
+  getStoredAuthSession,
+  storeAuthSession,
+  isSessionExpired,
+  getJwtExpirationMs,
+  computeAccessTokenExpiresAtMs,
+} from "./authStorage";
 
 function trimTrailingSlashes(value) {
   let end = value.length;
@@ -156,15 +165,7 @@ async function requestJson(path, options = {}, { timeoutMs = DEFAULT_TIMEOUT_MS,
   if (response.ok) return payload;
 
   const fieldErrors = response.status === 422 ? buildFieldErrors(payload) : {};
-  const message = response.status === 401
-    ? unauthorizedMessage
-    : response.status === 409
-      ? applyConflictErrors(payload, fieldErrors)
-      : response.status === 422
-        ? (Object.keys(fieldErrors).length ? "Revisa los campos marcados." : "Algunos datos no son válidos. Revisa el formulario.")
-        : response.status >= 500
-          ? "No se pudo completar la solicitud por un problema del servidor. Inténtalo más tarde."
-          : "No se pudo completar la solicitud. Inténtalo de nuevo.";
+  const message = getRequestErrorMessage(response.status, payload, fieldErrors, unauthorizedMessage);
 
   throw new AuthApiError({
     message,
@@ -172,6 +173,20 @@ async function requestJson(path, options = {}, { timeoutMs = DEFAULT_TIMEOUT_MS,
     code: typeof payload?.code === "string" ? payload.code : `HTTP_${response.status}`,
     fieldErrors,
   });
+}
+
+function getRequestErrorMessage(status, payload, fieldErrors, unauthorizedMessage) {
+  if (status === 401) return unauthorizedMessage;
+  if (status === 409) return applyConflictErrors(payload, fieldErrors);
+  if (status === 422) {
+    return Object.keys(fieldErrors).length
+      ? "Revisa los campos marcados."
+      : "Algunos datos no son válidos. Revisa el formulario.";
+  }
+  if (status >= 500) {
+    return "No se pudo completar la solicitud por un problema del servidor. Inténtalo más tarde.";
+  }
+  return "No se pudo completar la solicitud. Inténtalo de nuevo.";
 }
 
 function applyConflictErrors(payload, fieldErrors) {
@@ -246,14 +261,3 @@ export async function getCurrentUser(token) {
   );
   return validateUserRead(payload);
 }
-
-export {
-  getStoredAccessTokenValue as getStoredAccessToken,
-  clearStoredAccessTokenValue as clearStoredAccessToken,
-  storeAccessTokenValue as storeAccessToken,
-  getStoredAuthSession,
-  storeAuthSession,
-  isSessionExpired,
-  getJwtExpirationMs,
-  computeAccessTokenExpiresAtMs,
-};
