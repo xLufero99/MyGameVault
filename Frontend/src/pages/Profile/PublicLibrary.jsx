@@ -302,7 +302,7 @@ export default function PublicLibrary() {
       }
     }
 
-    load();
+    void load();
     return () => {
       active = false;
       controller.abort();
@@ -366,7 +366,7 @@ export default function PublicLibrary() {
       });
     }
 
-    loadCovers();
+    void loadCovers();
     return () => {
       active = false;
       controller.abort();

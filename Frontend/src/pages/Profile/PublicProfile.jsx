@@ -175,7 +175,7 @@ export default function PublicProfile() {
       }
     }
 
-    loadProfile();
+    void loadProfile();
     return () => {
       active = false;
       controller.abort();

@@ -119,7 +119,7 @@ export default function Landing() {
         <div className="mb-8 flex items-center gap-3">
           <div className="h-px flex-1 bg-vault-border" aria-hidden="true" />
           <h2 className="font-pixel text-[0.62rem] tracking-[0.1em] text-vault-primary sm:text-[0.72rem]">
-            <span className="text-vault-cyan" aria-hidden="true">&gt; </span>
+            <span className="text-vault-cyan" aria-hidden="true">&gt;</span>{" "}
             TU SIGUIENTE PARTIDA EMPIEZA AQUÍ
           </h2>
           <div className="h-px flex-1 bg-vault-border" aria-hidden="true" />

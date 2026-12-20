@@ -132,7 +132,7 @@ export default function Footer() {
               © {year} MyGameVault
             </p>
             <p className="font-mono-custom text-[0.68rem] leading-relaxed text-vault-muted/90 sm:text-xs">
-              <span className="text-vault-cyan" aria-hidden="true">// </span>
+              <span className="text-vault-cyan" aria-hidden="true">{"//"}</span>{" "}
               Hecho por co-CEO Dilan y co-CEO Lufero
             </p>
           </div>

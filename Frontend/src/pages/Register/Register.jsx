@@ -7,8 +7,19 @@ const USERNAME_MIN = 3;
 const USERNAME_MAX = 30;
 const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 128;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const chestCloseAudio = typeof Audio !== "undefined" ? new Audio("/cofre%20cerrandose%20.m4a") : null;
+
+function isValidEmail(value) {
+  if (!value) return false;
+  for (const character of value) {
+    if (character.trim() === "") return false;
+  }
+  const atIndex = value.indexOf("@");
+  if (atIndex < 1 || atIndex !== value.lastIndexOf("@")) return false;
+  const domain = value.slice(atIndex + 1);
+  const dotIndex = domain.lastIndexOf(".");
+  return dotIndex > 0 && dotIndex < domain.length - 1;
+}
 
 function getRegisterErrors(values) {
   const errors = {};
@@ -21,7 +32,7 @@ function getRegisterErrors(values) {
   }
 
   if (!email) errors.email = "Escribe tu correo electrónico.";
-  else if (!EMAIL_PATTERN.test(email)) errors.email = "Escribe un correo electrónico válido.";
+  else if (!isValidEmail(email)) errors.email = "Escribe un correo electrónico válido.";
 
   if (!values.password) errors.password = "Escribe una contraseña.";
   else if (values.password.length < PASSWORD_MIN || values.password.length > PASSWORD_MAX) {

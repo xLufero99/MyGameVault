@@ -1,7 +1,13 @@
 // src/services/api.js
 import { getStoredAccessToken } from "./auth.js";
 
-const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
+function trimTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end -= 1;
+  return value.slice(0, end);
+}
+
+const API_URL = trimTrailingSlashes(import.meta.env.VITE_API_URL ?? "");
 
 /**
  * Prueba la conexión con el endpoint /health del backend

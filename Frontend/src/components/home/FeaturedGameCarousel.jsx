@@ -117,7 +117,6 @@ export default function FeaturedGameCarousel({ games = [] }) {
   const reducedMotion = usePrefersReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(() => safeGames.length > 1 && !getReducedMotionSnapshot());
-  const [isHovering, setIsHovering] = useState(false);
   const [hasFocusWithin, setHasFocusWithin] = useState(false);
   const [isDocumentHidden, setIsDocumentHidden] = useState(() =>
     typeof document !== "undefined" ? document.visibilityState === "hidden" : false
@@ -139,7 +138,7 @@ export default function FeaturedGameCarousel({ games = [] }) {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
-  const canAutoAdvance = showControls && isPlaying && !isHovering && !hasFocusWithin && !isDocumentHidden;
+  const canAutoAdvance = showControls && isPlaying && !hasFocusWithin && !isDocumentHidden;
 
   useEffect(() => {
     if (!canAutoAdvance) return undefined;
@@ -289,8 +288,6 @@ export default function FeaturedGameCarousel({ games = [] }) {
       className="relative overflow-hidden scanlines"
       aria-roledescription="carrusel"
       aria-label="Juegos destacados"
-      onMouseEnter={() => setIsHovering(true)}
-      onMouseLeave={() => setIsHovering(false)}
       onFocusCapture={() => setHasFocusWithin(true)}
       onBlurCapture={handleBlurCapture}
       onKeyDown={handleKeyDown}

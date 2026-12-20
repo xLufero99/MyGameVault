@@ -288,7 +288,7 @@ export default function ProfileLibraryPreview({ profileUserId = null, isOwner = 
       }
     }
 
-    load();
+    void load();
     return () => {
       active = false;
       controller.abort();

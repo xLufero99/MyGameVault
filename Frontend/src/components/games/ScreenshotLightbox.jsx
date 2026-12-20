@@ -212,7 +212,6 @@ export default function ScreenshotLightbox({ images, initialIndex = 0, gameName 
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose?.(); }}
     >
       <div
         ref={dialogRef}

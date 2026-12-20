@@ -45,12 +45,14 @@ function MusicWidget() {
   function restartTrack() {
     if (!audioRef.current) return;
     audioRef.current.currentTime = 0;
-    if (!isPlaying) togglePlayback();
+    if (!isPlaying) void togglePlayback();
   }
 
   return (
     <div className="hidden h-12 w-36 shrink-0 flex-col items-center justify-center gap-0 overflow-hidden md:flex" aria-label="Reproductor de música">
-      <audio ref={audioRef} src="/music.mp3" autoPlay loop onEnded={() => setIsPlaying(false)} />
+      <audio ref={audioRef} src="/music.mp3" autoPlay loop onEnded={() => setIsPlaying(false)}>
+        <track kind="captions" src="/music-captions.vtt" srcLang="es" label="Español" default />
+      </audio>
       <div className="music-marquee w-full" title="Canción actual">
         <div className={`music-marquee-track ${!isPlaying ? 'music-marquee-paused' : ''}`}>
           <span>REPRODUCIENDO · MUSICVAULT RADIO · </span>

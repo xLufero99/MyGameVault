@@ -1,6 +1,12 @@
 ﻿import { getStoredAccessToken as getStoredAccessTokenValue, clearStoredAccessToken as clearStoredAccessTokenValue, storeAccessToken as storeAccessTokenValue, getStoredAuthSession, storeAuthSession, isSessionExpired, getJwtExpirationMs, computeAccessTokenExpiresAtMs } from "./authStorage";
 
-const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
+function trimTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end -= 1;
+  return value.slice(0, end);
+}
+
+const API_URL = trimTrailingSlashes(import.meta.env.VITE_API_URL ?? "");
 const DEFAULT_TIMEOUT_MS = 15000;
 
 export class AuthApiError extends Error {

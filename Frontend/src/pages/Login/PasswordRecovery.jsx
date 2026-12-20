@@ -26,7 +26,7 @@ export default function PasswordRecovery() {
     <form onSubmit={submit} className="mt-6 space-y-4">
       {!token && <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu correo electrónico" className="w-full border border-vault-border bg-vault-card2 p-3 text-vault-text" />}
       {token && <input required minLength={8} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="nueva contraseña" className="w-full border border-vault-border bg-vault-card2 p-3 text-vault-text" />}
-      <button disabled={loading} className="w-full bg-vault-primary p-3 font-mono-custom text-vault-bg disabled:opacity-60">{loading ? "PROCESANDO..." : token ? "CAMBIAR CONTRASEÑA" : "ENVIAR ENLACE"}</button>
+      <button type="submit" disabled={loading} className="w-full bg-vault-primary p-3 font-mono-custom text-vault-bg disabled:opacity-60">{loading ? "PROCESANDO..." : token ? "CAMBIAR CONTRASEÑA" : "ENVIAR ENLACE"}</button>
     </form>
     {message && <p className="mt-4 text-vault-green">{message}</p>}{error && <p className="mt-4 text-vault-red">{error}</p>}
     <Link to="/login" className="mt-6 block text-center text-vault-cyan">Volver al login</Link>

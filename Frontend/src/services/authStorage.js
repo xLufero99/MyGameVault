@@ -2,7 +2,7 @@
 const ACCESS_TOKEN_EXPIRES_AT_KEY = "access_token_expires_at";
 
 function decodeBase64Url(value) {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const normalized = value.replaceAll("-", "+").replaceAll("_", "/");
   const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
   if (typeof globalThis.atob !== "function") return null;
   return globalThis.atob(padded);
