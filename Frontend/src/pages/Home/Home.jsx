@@ -17,6 +17,60 @@ function SectionTitle({ children }) {
   );
 }
 
+function HomeLoadingState() {
+  return (
+    <div className="animate-fade" aria-busy="true" aria-label="Cargando inicio">
+      <section className="min-h-[448px] overflow-hidden bg-vault-bg md:min-h-[488px]">
+        <div className="mx-auto max-w-7xl px-4 py-16 md:py-24">
+          <div className="min-h-[320px] max-w-xl space-y-5 sm:min-h-[340px] md:min-h-[360px]">
+            <div className="h-3 w-36 animate-pulse bg-vault-card2" />
+            <div className="h-12 w-4/5 animate-pulse bg-vault-card2 md:h-14" />
+            <div className="h-4 w-2/3 animate-pulse bg-vault-card2" />
+            <div className="h-16 max-w-md animate-pulse bg-vault-card2" />
+            <div className="flex gap-3 pt-2">
+              <div className="h-10 w-32 animate-pulse bg-vault-card2" />
+              <div className="h-10 w-36 animate-pulse bg-vault-card2" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-7xl px-4 py-10">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_280px]">
+          <div>
+            <section className="mb-10">
+              <div className="mb-5 h-4 w-48 animate-pulse bg-vault-card2" />
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                {Array.from({ length: 6 }, (_, index) => (
+                  <div key={index} className="overflow-hidden border border-vault-border bg-vault-card">
+                    <div className="aspect-[3/4] animate-pulse bg-vault-card2" />
+                    <div className="space-y-2 p-3">
+                      <div className="h-4 w-4/5 animate-pulse bg-vault-card2" />
+                      <div className="h-3 w-2/5 animate-pulse bg-vault-card2" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+            <section className="mb-10">
+              <div className="mb-5 h-4 w-40 animate-pulse bg-vault-card2" />
+              <div className="space-y-2">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <div key={index} className="h-[76px] animate-pulse border border-vault-border bg-vault-card" />
+                ))}
+              </div>
+            </section>
+          </div>
+          <aside className="space-y-6">
+            <div className="h-[360px] animate-pulse border border-vault-border bg-vault-card" />
+          </aside>
+        </div>
+      </div>
+      <span className="sr-only" role="status">Sincronizando lanzamientos recientes…</span>
+    </div>
+  );
+}
+
 function gameWeight(votes, minimumVotes) {
   return votes / (votes + minimumVotes);
 }
@@ -75,11 +129,7 @@ function Home({ isLoggedIn = false }) {
   const topGames = top10;
 
   if (loading) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 py-20 text-center font-mono-custom text-vault-muted" role="status">
-        &gt; SINCRONIZANDO LANZAMIENTOS RECIENTES...
-      </div>
-    );
+    return <HomeLoadingState />;
   }
 
   if (gridGames.length === 0) {
@@ -102,7 +152,7 @@ function Home({ isLoggedIn = false }) {
               <SectionTitle>LANZAMIENTOS RECIENTES</SectionTitle>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 {gridGames.map((game, index) => (
-                  <GameCard key={game.id} game={game} priority={index < 6} scoreMax={5} />
+                    <GameCard key={game.id} game={game} priority={index < 2} scoreMax={5} />
                 ))}
               </div>
             </section>
