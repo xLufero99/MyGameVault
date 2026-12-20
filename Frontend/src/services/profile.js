@@ -1,6 +1,7 @@
 import { AuthApiError, getStoredAccessToken } from "./auth";
 
-const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
+const rawApiUrl = import.meta.env.VITE_API_URL ?? "";
+const API_URL = rawApiUrl.endsWith("/") ? rawApiUrl.slice(0, -1) : rawApiUrl;
 const DEFAULT_TIMEOUT_MS = 15000;
 
 export const AVATAR_URL_MAX_LENGTH = 500;

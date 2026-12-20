@@ -9,7 +9,9 @@ const ALLOWED_STATIC_PATHS = new Set(["/", "/home", "/games", "/vault", "/lista"
 
 function normalizePathname(pathname) {
   if (pathname === "/") return "/";
-  return pathname.replace(/\/+$/, "") || "/";
+  let end = pathname.length;
+  while (end > 0 && pathname[end - 1] === "/") end -= 1;
+  return pathname.slice(0, end) || "/";
 }
 
 function isAllowedPathname(pathname) {
