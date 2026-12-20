@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import GameCard from '../../components/games/GameCard.jsx';
 import { ActiveFilterChip, FilterAccordionSection } from '../../components/games/CatalogFilters.jsx';
@@ -27,6 +27,14 @@ const QUICK_YEARS = [CURRENT_YEAR, CURRENT_YEAR - 1, CURRENT_YEAR - 2];
 const MIN_YEAR = 1950;
 const MAX_YEAR = CURRENT_YEAR + 5;
 const discoverCache = new Map();
+
+function getGameGenres(value) {
+  const values = Array.isArray(value) ? value : (typeof value === 'string' ? value.split(',') : []);
+  return values
+    .map((genre) => typeof genre === 'string' ? genre.trim() : genre?.name || genre?.slug || '')
+    .filter(Boolean)
+    .slice(0, 2);
+}
 
 function getParam(searchParams, key) {
   const value = searchParams.get(key);
@@ -188,14 +196,12 @@ function Games() {
     setGames([]);
     setCatalogMeta({ total: 0, page: query.trim() || hasAppliedCatalogFilters ? page : 1, pages: 1 });
 
-    const requests = (query.trim() || hasAppliedCatalogFilters)
-      ? [{ page, year: appliedYear }]
-      : [CURRENT_YEAR, CURRENT_YEAR - 1, CURRENT_YEAR - 2].map((year) => ({ page: 1, year: String(year) }));
+    const requests = [{ page, year: appliedYear }];
 
     Promise.all(requests.map(({ page: requestedPage, year: requestedYear }) => getDiscoverGames({
       search: query,
       page: requestedPage,
-      size: 40,
+      size: 24,
       genre: appliedGenre,
       platform: appliedPlatform,
       year: appliedYear || requestedYear,
@@ -221,7 +227,7 @@ function Games() {
               id,
               title: game.title,
               cover: game.cover,
-              genre: game.genres,
+              genre: getGameGenres(game.genres),
               platform: game.platforms,
               developer: 'RAWG',
               year: game.year ?? 0,
@@ -821,18 +827,34 @@ function Games() {
                   to={`/games/${game.id}`}
                   className="flex items-center gap-4 p-3 border border-vault-border bg-vault-card hover:border-vault-primary hover:shadow-card-hover transition-all duration-200 text-left group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
                 >
-                  <img
-                    src={getOptimizedRawgImage(game.cover, 200)}
-                    alt={`Portada de ${game.title}`}
-                    className="w-12 h-16 object-cover shrink-0 border border-vault-border"
-                    loading="lazy"
-                  />
+                  {game.cover ? (
+                    <img
+                      src={getOptimizedRawgImage(game.cover, 200)}
+                      alt={`Portada de ${game.title}`}
+                      className="w-12 h-16 object-cover shrink-0 border border-vault-border"
+                      loading="lazy"
+                      width="48"
+                      height="64"
+                      onError={(event) => {
+                        if (!event.currentTarget.dataset.original && game.cover) {
+                          event.currentTarget.dataset.original = 'true';
+                          event.currentTarget.src = game.cover;
+                        } else {
+                          event.currentTarget.style.visibility = 'hidden';
+                        }
+                      }}
+                    />
+                  ) : (
+                    <div className="flex h-16 w-12 shrink-0 items-center justify-center border border-vault-border bg-vault-card2 font-pixel text-vault-muted" aria-label="Sin portada">
+                      ?
+                    </div>
+                  )}
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-sm text-vault-text truncate group-hover:text-vault-primary transition-colors">
                       {game.title}
                     </div>
                     <div className="flex gap-2 mt-1 flex-wrap">
-                      {game.genre && game.genre.split(', ').slice(0, 2).map((g) => (
+                      {getGameGenres(game.genre).map((g) => (
                         <span
                           key={g}
                           className="text-xs px-1.5 py-0.5 border border-vault-primary text-vault-primary font-mono-custom"
@@ -852,7 +874,6 @@ function Games() {
                     ) : (
                       <span className="text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>—</span>
                     )}
-                    <span className="text-xs text-vault-muted font-mono-custom">{game.ratingsCount.toLocaleString('es-ES')}</span>
                   </div>
                 </Link>
               ))}

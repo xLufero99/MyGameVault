@@ -1,0 +1,15 @@
+# MyGameVault
+
+> Catálogo y comunidad para descubrir, organizar y reseñar videojuegos.
+
+## Páginas públicas
+
+- https://mygamevault.org/ - Presentación de MyGameVault.
+- https://mygamevault.org/games - Catálogo público de videojuegos.
+- https://mygamevault.org/community - Búsqueda de usuarios de la comunidad.
+
+## Contenido
+
+MyGameVault muestra fichas de videojuegos, portadas, plataformas, capturas,
+valoraciones externas de RAWG y reseñas de la comunidad. Las valoraciones de
+RAWG y las de MyGameVault son independientes.
