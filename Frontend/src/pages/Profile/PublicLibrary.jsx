@@ -257,155 +257,7 @@ function LibraryCard({ entry, coverUrl }) {
   );
 }
 
-export default function PublicLibrary() {
-  const { userId } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const {
-    user,
-    isAuthLoading,
-    getSessionSnapshot,
-    handleUnauthorized,
-  } = useAuth();
-  const [retryKey, setRetryKey] = useState(0);
-  const [viewState, setViewState] = useState(INITIAL_VIEW_STATE);
-  const [coverState, setCoverState] = useState(INITIAL_COVER_STATE);
-
-  const validUserId = isValidUserId(userId);
-  const viewerId = typeof user?.id === "string" ? user.id : "";
-  const requestKey = validUserId ? `${userId.trim()}|${viewerId || "guest"}|${retryKey}` : "";
-  const currentView = viewState.key === requestKey ? viewState : INITIAL_VIEW_STATE;
-
-  const rawFilter = searchParams.get("filter") || "all";
-  const activeFilter = PUBLIC_LIBRARY_FILTERS.has(rawFilter) ? rawFilter : "all";
-  const search = (searchParams.get("q") || "").trim().slice(0, 100);
-  const normalizedSearch = search.toLocaleLowerCase("es-ES");
-  const requestedPage = Number.parseInt(searchParams.get("page") || "1", 10);
-
-  useEffect(() => {
-    if (!validUserId || isAuthLoading) return undefined;
-
-    const controller = new AbortController();
-    const key = requestKey;
-    const snapshot = getSessionSnapshot();
-    const hadStoredToken = Boolean(getStoredAccessToken());
-    let active = true;
-    const failureContext = { key, signal: controller.signal, get active() { return active; }, snapshot, hadStoredToken, handleUnauthorized, setRetryKey, setViewState };
-
-    async function load() {
-      let profile;
-      try {
-        profile = await getProfile(userId, { signal: controller.signal });
-      } catch (error) {
-        setProfileLoadFailure(error, failureContext);
-        return;
-      }
-
-      if (!active || controller.signal.aborted) return;
-      const isOwnerNow = Boolean(viewerId && viewerId === profile.id);
-      if (profile.profile_visibility === "private" && !isOwnerNow) {
-        setViewState({ key, status: "private", profile, data: null, error: null });
-        return;
-      }
-
-      try {
-        const data = await loadAllLibrary(userId, { signal: controller.signal });
-        if (!active || controller.signal.aborted) return;
-        setViewState({ key, status: "success", profile, data, error: null });
-      } catch (error) {
-        setLibraryLoadFailure(error, profile, failureContext);
-      }
-    }
-
-    void load();
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [validUserId, isAuthLoading, userId, requestKey, viewerId, getSessionSnapshot, handleUnauthorized]);
-
-  const handleRetry = useCallback(() => setRetryKey((current) => current + 1), []);
-
-  const filteredItems = useMemo(() => {
-    if (!currentView.data) return [];
-    return currentView.data.items.filter((entry) => matchesFilter(entry, activeFilter, normalizedSearch));
-  }, [currentView.data, activeFilter, normalizedSearch]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / CLIENT_PAGE_SIZE));
-  const safePage = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
-  const currentPage = Math.min(safePage, totalPages);
-  const visibleItems = useMemo(
-    () => filteredItems.slice((currentPage - 1) * CLIENT_PAGE_SIZE, currentPage * CLIENT_PAGE_SIZE),
-    [filteredItems, currentPage],
-  );
-
-  const setParam = useCallback((name, value, resetPage = true) => {
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      if (value) next.set(name, value);
-      else next.delete(name);
-      if (resetPage) next.delete("page");
-      return next;
-    }, { replace: true });
-  }, [setSearchParams]);
-
-  const handlePageChange = useCallback((page) => {
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      if (page > 1) next.set("page", String(page));
-      else next.delete("page");
-      return next;
-    }, { replace: true });
-  }, [setSearchParams]);
-
-  const coverRequestKey = currentView.status === "success"
-    ? `${requestKey}|${activeFilter}|${normalizedSearch}|${currentPage}`
-    : "";
-  const covers = coverState.key === coverRequestKey ? coverState.items : {};
-
-  useEffect(() => {
-    if (!coverRequestKey || visibleItems.length === 0) return undefined;
-
-    const controller = new AbortController();
-    const key = coverRequestKey;
-    let active = true;
-
-    async function loadCovers() {
-      const { seedCovers, missingCovers } = collectCoverRequests(visibleItems);
-      setCoverState({ key, items: seedCovers });
-      await loadMissingLibraryCovers(missingCovers, {
-        key,
-        signal: controller.signal,
-        isActive: () => active,
-        setCoverState,
-      });
-    }
-
-    void loadCovers();
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [coverRequestKey, visibleItems]);
-
-  const statusView = renderLibraryStatus({ validUserId, isAuthLoading, currentView, handleRetry });
-  if (statusView) return statusView;
-  const profile = currentView.profile;
-  const data = currentView.data;
-
-  const isOwner = Boolean(viewerId && viewerId === profile.id);
-  const username = typeof profile.username === "string" && profile.username.trim() ? profile.username.trim() : "Usuario";
-  const backHref = isOwner ? "/profile" : `/users/${encodeURIComponent(profile.id)}`;
-  const filterOptions = [
-    { key: "all", label: "TODOS", count: data.total },
-    ...PUBLIC_LIBRARY_CATEGORIES.map((category) => ({
-      key: category.key,
-      label: category.label,
-      count: data.counts[category.key] ?? 0,
-    })),
-  ];
-  const resultStart = filteredItems.length === 0 ? 0 : (currentPage - 1) * CLIENT_PAGE_SIZE + 1;
-  const resultEnd = Math.min(currentPage * CLIENT_PAGE_SIZE, filteredItems.length);
-
+function PublicLibraryContent({ profile, username, data, isOwner, backHref, filterOptions, activeFilter, setParam, search, resultStart, resultEnd, filteredItems, currentPage, totalPages, visibleItems, covers, handlePageChange }) {
   return (
     <div className="animate-fade">
       <section className="relative overflow-hidden border-b border-vault-border">
@@ -559,4 +411,156 @@ export default function PublicLibrary() {
       </div>
     </div>
   );
+
 }
+
+export default function PublicLibrary() {
+  const { userId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const {
+    user,
+    isAuthLoading,
+    getSessionSnapshot,
+    handleUnauthorized,
+  } = useAuth();
+  const [retryKey, setRetryKey] = useState(0);
+  const [viewState, setViewState] = useState(INITIAL_VIEW_STATE);
+  const [coverState, setCoverState] = useState(INITIAL_COVER_STATE);
+
+  const validUserId = isValidUserId(userId);
+  const viewerId = typeof user?.id === "string" ? user.id : "";
+  const requestKey = validUserId ? `${userId.trim()}|${viewerId || "guest"}|${retryKey}` : "";
+  const currentView = viewState.key === requestKey ? viewState : INITIAL_VIEW_STATE;
+
+  const rawFilter = searchParams.get("filter") || "all";
+  const activeFilter = PUBLIC_LIBRARY_FILTERS.has(rawFilter) ? rawFilter : "all";
+  const search = (searchParams.get("q") || "").trim().slice(0, 100);
+  const normalizedSearch = search.toLocaleLowerCase("es-ES");
+  const requestedPage = Number.parseInt(searchParams.get("page") || "1", 10);
+
+  useEffect(() => {
+    if (!validUserId || isAuthLoading) return undefined;
+
+    const controller = new AbortController();
+    const key = requestKey;
+    const snapshot = getSessionSnapshot();
+    const hadStoredToken = Boolean(getStoredAccessToken());
+    let active = true;
+    const failureContext = { key, signal: controller.signal, get active() { return active; }, snapshot, hadStoredToken, handleUnauthorized, setRetryKey, setViewState };
+
+    async function load() {
+      let profile;
+      try {
+        profile = await getProfile(userId, { signal: controller.signal });
+      } catch (error) {
+        setProfileLoadFailure(error, failureContext);
+        return;
+      }
+
+      if (!active || controller.signal.aborted) return;
+      const isOwnerNow = Boolean(viewerId && viewerId === profile.id);
+      if (profile.profile_visibility === "private" && !isOwnerNow) {
+        setViewState({ key, status: "private", profile, data: null, error: null });
+        return;
+      }
+
+      try {
+        const data = await loadAllLibrary(userId, { signal: controller.signal });
+        if (!active || controller.signal.aborted) return;
+        setViewState({ key, status: "success", profile, data, error: null });
+      } catch (error) {
+        setLibraryLoadFailure(error, profile, failureContext);
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [validUserId, isAuthLoading, userId, requestKey, viewerId, getSessionSnapshot, handleUnauthorized]);
+
+  const handleRetry = useCallback(() => setRetryKey((current) => current + 1), []);
+
+  const filteredItems = useMemo(() => {
+    if (!currentView.data) return [];
+    return currentView.data.items.filter((entry) => matchesFilter(entry, activeFilter, normalizedSearch));
+  }, [currentView.data, activeFilter, normalizedSearch]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / CLIENT_PAGE_SIZE));
+  const safePage = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const currentPage = Math.min(safePage, totalPages);
+  const visibleItems = useMemo(
+    () => filteredItems.slice((currentPage - 1) * CLIENT_PAGE_SIZE, currentPage * CLIENT_PAGE_SIZE),
+    [filteredItems, currentPage],
+  );
+
+  const setParam = useCallback((name, value, resetPage = true) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(name, value);
+      else next.delete(name);
+      if (resetPage) next.delete("page");
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
+
+  const handlePageChange = useCallback((page) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (page > 1) next.set("page", String(page));
+      else next.delete("page");
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
+
+  const coverRequestKey = currentView.status === "success"
+    ? `${requestKey}|${activeFilter}|${normalizedSearch}|${currentPage}`
+    : "";
+  const covers = coverState.key === coverRequestKey ? coverState.items : {};
+
+  useEffect(() => {
+    if (!coverRequestKey || visibleItems.length === 0) return undefined;
+
+    const controller = new AbortController();
+    const key = coverRequestKey;
+    let active = true;
+
+    async function loadCovers() {
+      const { seedCovers, missingCovers } = collectCoverRequests(visibleItems);
+      setCoverState({ key, items: seedCovers });
+      await loadMissingLibraryCovers(missingCovers, {
+        key,
+        signal: controller.signal,
+        isActive: () => active,
+        setCoverState,
+      });
+    }
+
+    void loadCovers();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [coverRequestKey, visibleItems]);
+
+  const statusView = renderLibraryStatus({ validUserId, isAuthLoading, currentView, handleRetry });
+  if (statusView) return statusView;
+  const profile = currentView.profile;
+  const data = currentView.data;
+
+  const isOwner = Boolean(viewerId && viewerId === profile.id);
+  const username = typeof profile.username === "string" && profile.username.trim() ? profile.username.trim() : "Usuario";
+  const backHref = isOwner ? "/profile" : `/users/${encodeURIComponent(profile.id)}`;
+  const filterOptions = [
+    { key: "all", label: "TODOS", count: data.total },
+    ...PUBLIC_LIBRARY_CATEGORIES.map((category) => ({
+      key: category.key,
+      label: category.label,
+      count: data.counts[category.key] ?? 0,
+    })),
+  ];
+  const resultStart = filteredItems.length === 0 ? 0 : (currentPage - 1) * CLIENT_PAGE_SIZE + 1;
+  const resultEnd = Math.min(currentPage * CLIENT_PAGE_SIZE, filteredItems.length);
+
+  return <PublicLibraryContent profile={profile} username={username} data={data} isOwner={isOwner} backHref={backHref} filterOptions={filterOptions} activeFilter={activeFilter} setParam={setParam} search={search} resultStart={resultStart} resultEnd={resultEnd} filteredItems={filteredItems} currentPage={currentPage} totalPages={totalPages} visibleItems={visibleItems} covers={covers} handlePageChange={handlePageChange} />;}

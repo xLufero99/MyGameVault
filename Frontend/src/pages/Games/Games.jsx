@@ -132,6 +132,299 @@ function CatalogStatus({ loading, games, error }) {
   </>;
 }
 
+function GenreCatalogFilter({ openSections, toggleSection, draftFilters, setDraftValue }) {
+  return (
+<FilterAccordionSection
+              id="filter-genre"
+              title="GÉNERO"
+              color="text-vault-primary"
+              isOpen={openSections.genre}
+              activeCount={draftFilters.genre ? 1 : 0}
+              onToggle={() => toggleSection('genre')}
+            >
+              <div className="space-y-2">
+                <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem', lineHeight: 1.6 }}>
+                  Selección única temporal (el endpoint actual solo admite un género por consulta).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setDraftValue('genre', '')}
+                  className={`w-full text-left px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${!draftFilters.genre ? 'border-vault-primary text-vault-primary bg-vault-primary/10' : 'border-vault-border text-vault-muted bg-transparent'}`}
+                  style={{ fontSize: '0.65rem' }}
+                  aria-pressed={!draftFilters.genre}
+                >
+                  {!draftFilters.genre && <span aria-hidden="true">&gt; </span>}TODOS
+                </button>
+                <div className="max-h-72 overflow-y-auto pr-1 space-y-1">
+                  {CATALOG_GENRES.map((genre) => {
+                    const active = draftFilters.genre === genre.value;
+                    return (
+                      <button
+                        key={genre.value}
+                        type="button"
+                        onClick={() => setDraftValue('genre', active ? '' : genre.value)}
+                        className={`w-full text-left px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${active ? 'border-vault-primary text-vault-primary bg-vault-primary/10' : 'border-vault-border text-vault-muted bg-transparent hover:border-vault-primary/60'}`}
+                        style={{ fontSize: '0.65rem' }}
+                        aria-pressed={active}
+                      >
+                        {active && <span aria-hidden="true">&gt; </span>}{genre.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </FilterAccordionSection>
+  );
+}
+
+function PlatformCatalogFilter({ openSections, toggleSection, draftFilters, setDraftValue, openPlatformGroups, togglePlatformGroup }) {
+  return (
+<FilterAccordionSection
+              id="filter-platform"
+              title="PLATAFORMA"
+              color="text-vault-cyan"
+              isOpen={openSections.platform}
+              activeCount={draftFilters.platform ? 1 : 0}
+              onToggle={() => toggleSection('platform')}
+            >
+              <div className="space-y-3">
+                <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem', lineHeight: 1.6 }}>
+                  Selección única (el endpoint actual solo admite una plataforma por consulta).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setDraftValue('platform', '')}
+                  className={`w-full text-left px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${!draftFilters.platform ? 'border-vault-cyan text-vault-cyan bg-vault-cyan/10' : 'border-vault-border text-vault-muted bg-transparent'}`}
+                  style={{ fontSize: '0.65rem' }}
+                  aria-pressed={!draftFilters.platform}
+                >
+                  {!draftFilters.platform && <span aria-hidden="true">&gt; </span>}TODAS
+                </button>
+
+                {CATALOG_PLATFORM_GROUPS.map((group) => {
+                  const count = group.options.filter((option) => option.value === draftFilters.platform).length;
+                  const isOpen = openPlatformGroups[group.label] !== false;
+                  const contentId = `platform-group-${group.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+                  return (
+                    <div key={group.label} className="border border-vault-border/80 bg-vault-card2/30">
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        aria-controls={contentId}
+                        onClick={() => togglePlatformGroup(group.label)}
+                        className="flex w-full items-center justify-between gap-2 border-b border-vault-border/80 px-2.5 py-2 text-left hover:bg-vault-card2/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                      >
+                        <span className="font-mono-custom text-vault-text" style={{ fontSize: '0.6rem' }}>{group.label}</span>
+                        <span className="flex items-center gap-2 font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem' }}>
+                          {count > 0 ? `(${count})` : `(${group.options.length})`}
+                          <span aria-hidden="true">{isOpen ? 'v' : '>'}</span>
+                        </span>
+                      </button>
+                      {isOpen && (
+                        <div id={contentId} className="space-y-1 p-2">
+                          {group.options.map((platform) => {
+                            const active = draftFilters.platform === platform.value;
+                            return (
+                              <button
+                                key={platform.value}
+                                type="button"
+                                onClick={() => setDraftValue('platform', active ? '' : platform.value)}
+                                className={`w-full text-left px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${active ? 'border-vault-cyan text-vault-cyan bg-vault-cyan/10' : 'border-vault-border text-vault-muted bg-transparent hover:border-vault-cyan/50'}`}
+                                style={{ fontSize: '0.65rem' }}
+                                aria-pressed={active}
+                              >
+                                {active && <span aria-hidden="true">&gt; </span>}{platform.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </FilterAccordionSection>
+  );
+}
+
+function YearCatalogFilter({ openSections, toggleSection, draftFilters, setDraftValue, handleYearSubmit, yearError, setYearError }) {
+  return (
+<FilterAccordionSection
+              id="filter-year"
+              title="AÑO DE LANZAMIENTO"
+              color="text-vault-yellow"
+              isOpen={openSections.year}
+              activeCount={draftFilters.year ? 1 : 0}
+              onToggle={() => toggleSection('year')}
+            >
+              <div className="space-y-3">
+                <div>
+                  <p className="mb-2 font-mono-custom text-vault-muted" style={{ fontSize: '0.6rem' }}>AÑOS RÁPIDOS</p>
+                  <div className="flex flex-wrap gap-2">
+                    {QUICK_YEARS.map((year) => {
+                      const active = draftFilters.year === String(year);
+                      return (
+                        <button
+                          key={year}
+                          type="button"
+                          onClick={() => { setDraftValue('year', String(year)); setYearError(''); }}
+                          className={`border px-2 py-1.5 font-mono-custom transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${active ? 'border-vault-yellow bg-vault-yellow/10 text-vault-yellow' : 'border-vault-border text-vault-muted hover:border-vault-yellow hover:text-vault-yellow'}`}
+                          style={{ fontSize: '0.62rem' }}
+                          aria-pressed={active}
+                        >
+                          {year}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <form onSubmit={handleYearSubmit} className="space-y-2">
+                  <label className="block font-mono-custom text-vault-muted" style={{ fontSize: '0.6rem' }} htmlFor="year-custom">
+                    AÑO PERSONALIZADO ({MIN_YEAR}-{MAX_YEAR})
+                  </label>
+                  <input
+                    id="year-custom"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="\\d{4}"
+                    maxLength={4}
+                    value={draftFilters.year}
+                    onChange={(event) => {
+                      const next = normalizeDraftYear(event.target.value);
+                      setDraftValue('year', next);
+                      if (yearError) setYearError('');
+                    }}
+                    placeholder="1998"
+                    className="w-full min-w-0 bg-vault-card2 border border-vault-border px-3 py-2 text-vault-text outline-none focus:border-vault-primary font-mono-custom"
+                    style={{ fontSize: '0.7rem' }}
+                    aria-invalid={yearError ? 'true' : 'false'}
+                    aria-describedby={yearError ? 'year-error' : undefined}
+                  />
+                  {yearError && (
+                    <p id="year-error" className="font-mono-custom text-vault-red" style={{ fontSize: '0.6rem' }} role="alert">
+                      {yearError}
+                    </p>
+                  )}
+                  <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem' }}>
+                    El año se aplica con el botón general.
+                  </p>
+                </form>
+
+                <div className="flex items-center justify-between gap-3 border-t border-vault-border pt-2">
+                  <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.6rem' }}>
+                    {draftFilters.year ? `AÑO SELECCIONADO: ${draftFilters.year}` : 'SIN AÑO SELECCIONADO'}
+                  </p>
+                  {draftFilters.year && (
+                    <button
+                      type="button"
+                      onClick={() => { setDraftValue('year', ''); setYearError(''); }}
+                      className="font-mono-custom text-vault-muted underline decoration-vault-border underline-offset-2 transition-colors hover:text-vault-red focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                      style={{ fontSize: '0.6rem' }}
+                    >
+                      QUITAR
+                    </button>
+                  )}
+                </div>
+              </div>
+            </FilterAccordionSection>
+  );
+}
+
+function ScoreCatalogFilter({ openSections, toggleSection, draftFilters, handleMinScoreChangeDraft }) {
+  return (
+<FilterAccordionSection
+              id="filter-score"
+              title="PUNTUACIÓN RAWG"
+              color="text-vault-green"
+              isOpen={openSections.score}
+              activeCount={draftFilters.minScore > 0 ? 1 : 0}
+              onToggle={() => toggleSection('score')}
+            >
+              <div>
+                <label className="block mb-2 font-mono-custom text-vault-muted" style={{ fontSize: '0.62rem' }} htmlFor="score-filter">
+                  MÍNIMO: {draftFilters.minScore > 0 ? `${draftFilters.minScore}/5` : 'CUALQUIER PUNTUACIÓN'}
+                </label>
+                <input
+                  id="score-filter"
+                  type="range"
+                  min={0}
+                  max={5}
+                  step={1}
+                  value={draftFilters.minScore}
+                  onChange={handleMinScoreChangeDraft}
+                  className="w-full accent-vault-primary"
+                  style={{ cursor: 'pointer' }}
+                />
+                <div className="flex justify-between mt-1">
+                  <span className="text-xs text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>0</span>
+                  <span className="text-xs text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>5</span>
+                </div>
+                <p className="mt-2 font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem', lineHeight: 1.6 }}>
+                  Escala RAWG 0-5. Con un mínimo activo, se excluyen juegos sin valoraciones verificables.
+                </p>
+              </div>
+            </FilterAccordionSection>
+  );
+}
+
+function CatalogSidebar({ isMobileFiltersOpen, setIsMobileFiltersOpen, activeFilterCount, openSections, toggleSection, draftFilters, setDraftValue, openPlatformGroups, togglePlatformGroup, handleYearSubmit, yearError, setYearError, handleMinScoreChangeDraft, hasPendingFilterChanges, canApplyFilters, applyDraftFilters, clearAllFiltersAndSearch }) {
+  return (
+        <div>
+          <button
+            type="button"
+            onClick={() => setIsMobileFiltersOpen((current) => !current)}
+            aria-expanded={isMobileFiltersOpen}
+            aria-controls="catalog-filters-panel"
+            className="mb-4 flex w-full items-center justify-between gap-3 border border-vault-border bg-vault-card px-4 py-3 text-left font-mono-custom text-vault-text transition-colors hover:border-vault-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary lg:hidden"
+            style={{ fontSize: '0.68rem', letterSpacing: '0.06em' }}
+          >
+            <span>{isMobileFiltersOpen ? 'OCULTAR FILTROS' : 'MOSTRAR FILTROS'}</span>
+            <span className="text-vault-primary">{activeFilterCount > 0 ? `(${activeFilterCount})` : ''}</span>
+          </button>
+
+          <aside
+            id="catalog-filters-panel"
+            className={`${isMobileFiltersOpen ? 'block' : 'hidden'} space-y-3 lg:block`}
+            aria-label="Filtros del catálogo"
+          >
+            <GenreCatalogFilter openSections={openSections} toggleSection={toggleSection} draftFilters={draftFilters} setDraftValue={setDraftValue} />
+
+            <PlatformCatalogFilter openSections={openSections} toggleSection={toggleSection} draftFilters={draftFilters} setDraftValue={setDraftValue} openPlatformGroups={openPlatformGroups} togglePlatformGroup={togglePlatformGroup} />
+
+            <YearCatalogFilter openSections={openSections} toggleSection={toggleSection} draftFilters={draftFilters} setDraftValue={setDraftValue} handleYearSubmit={handleYearSubmit} yearError={yearError} setYearError={setYearError} />
+
+            <ScoreCatalogFilter openSections={openSections} toggleSection={toggleSection} draftFilters={draftFilters} handleMinScoreChangeDraft={handleMinScoreChangeDraft} />
+
+            <div className="border border-vault-border bg-vault-card/40 p-3 space-y-2">
+              {hasPendingFilterChanges && (
+                <p className="font-mono-custom text-vault-yellow" style={{ fontSize: '0.6rem' }} aria-live="polite">
+                  Hay cambios sin aplicar.
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => applyDraftFilters({ closeMobile: true })}
+                disabled={!canApplyFilters}
+                className={`w-full border px-3 py-2.5 font-mono-custom transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${canApplyFilters ? 'border-vault-primary bg-vault-primary text-vault-bg hover:shadow-primary' : 'cursor-not-allowed border-vault-border text-vault-muted bg-transparent opacity-60'}`}
+                style={{ fontSize: '0.68rem', letterSpacing: '0.06em' }}
+              >
+                APLICAR FILTROS
+              </button>
+              <button
+                type="button"
+                onClick={clearAllFiltersAndSearch}
+                className="w-full py-2 border border-vault-border hover:border-vault-red hover:text-vault-red transition-all text-vault-muted font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+                style={{ fontSize: '0.65rem' }}
+              >
+                X LIMPIAR FILTROS
+              </button>
+            </div>
+          </aside>
+        </div>
+  );
+}
+
 function Games() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [games, setGames] = useState([]);
@@ -472,271 +765,7 @@ function Games() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-8">
-        <div>
-          <button
-            type="button"
-            onClick={() => setIsMobileFiltersOpen((current) => !current)}
-            aria-expanded={isMobileFiltersOpen}
-            aria-controls="catalog-filters-panel"
-            className="mb-4 flex w-full items-center justify-between gap-3 border border-vault-border bg-vault-card px-4 py-3 text-left font-mono-custom text-vault-text transition-colors hover:border-vault-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary lg:hidden"
-            style={{ fontSize: '0.68rem', letterSpacing: '0.06em' }}
-          >
-            <span>{isMobileFiltersOpen ? 'OCULTAR FILTROS' : 'MOSTRAR FILTROS'}</span>
-            <span className="text-vault-primary">{activeFilterCount > 0 ? `(${activeFilterCount})` : ''}</span>
-          </button>
-
-          <aside
-            id="catalog-filters-panel"
-            className={`${isMobileFiltersOpen ? 'block' : 'hidden'} space-y-3 lg:block`}
-            aria-label="Filtros del catálogo"
-          >
-            <FilterAccordionSection
-              id="filter-genre"
-              title="GÉNERO"
-              color="text-vault-primary"
-              isOpen={openSections.genre}
-              activeCount={draftFilters.genre ? 1 : 0}
-              onToggle={() => toggleSection('genre')}
-            >
-              <div className="space-y-2">
-                <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem', lineHeight: 1.6 }}>
-                  Selección única temporal (el endpoint actual solo admite un género por consulta).
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setDraftValue('genre', '')}
-                  className={`w-full text-left px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${!draftFilters.genre ? 'border-vault-primary text-vault-primary bg-vault-primary/10' : 'border-vault-border text-vault-muted bg-transparent'}`}
-                  style={{ fontSize: '0.65rem' }}
-                  aria-pressed={!draftFilters.genre}
-                >
-                  {!draftFilters.genre && <span aria-hidden="true">&gt; </span>}TODOS
-                </button>
-                <div className="max-h-72 overflow-y-auto pr-1 space-y-1">
-                  {CATALOG_GENRES.map((genre) => {
-                    const active = draftFilters.genre === genre.value;
-                    return (
-                      <button
-                        key={genre.value}
-                        type="button"
-                        onClick={() => setDraftValue('genre', active ? '' : genre.value)}
-                        className={`w-full text-left px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${active ? 'border-vault-primary text-vault-primary bg-vault-primary/10' : 'border-vault-border text-vault-muted bg-transparent hover:border-vault-primary/60'}`}
-                        style={{ fontSize: '0.65rem' }}
-                        aria-pressed={active}
-                      >
-                        {active && <span aria-hidden="true">&gt; </span>}{genre.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </FilterAccordionSection>
-
-            <FilterAccordionSection
-              id="filter-platform"
-              title="PLATAFORMA"
-              color="text-vault-cyan"
-              isOpen={openSections.platform}
-              activeCount={draftFilters.platform ? 1 : 0}
-              onToggle={() => toggleSection('platform')}
-            >
-              <div className="space-y-3">
-                <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem', lineHeight: 1.6 }}>
-                  Selección única (el endpoint actual solo admite una plataforma por consulta).
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setDraftValue('platform', '')}
-                  className={`w-full text-left px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${!draftFilters.platform ? 'border-vault-cyan text-vault-cyan bg-vault-cyan/10' : 'border-vault-border text-vault-muted bg-transparent'}`}
-                  style={{ fontSize: '0.65rem' }}
-                  aria-pressed={!draftFilters.platform}
-                >
-                  {!draftFilters.platform && <span aria-hidden="true">&gt; </span>}TODAS
-                </button>
-
-                {CATALOG_PLATFORM_GROUPS.map((group) => {
-                  const count = group.options.filter((option) => option.value === draftFilters.platform).length;
-                  const isOpen = openPlatformGroups[group.label] !== false;
-                  const contentId = `platform-group-${group.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-                  return (
-                    <div key={group.label} className="border border-vault-border/80 bg-vault-card2/30">
-                      <button
-                        type="button"
-                        aria-expanded={isOpen}
-                        aria-controls={contentId}
-                        onClick={() => togglePlatformGroup(group.label)}
-                        className="flex w-full items-center justify-between gap-2 border-b border-vault-border/80 px-2.5 py-2 text-left hover:bg-vault-card2/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
-                      >
-                        <span className="font-mono-custom text-vault-text" style={{ fontSize: '0.6rem' }}>{group.label}</span>
-                        <span className="flex items-center gap-2 font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem' }}>
-                          {count > 0 ? `(${count})` : `(${group.options.length})`}
-                          <span aria-hidden="true">{isOpen ? 'v' : '>'}</span>
-                        </span>
-                      </button>
-                      {isOpen && (
-                        <div id={contentId} className="space-y-1 p-2">
-                          {group.options.map((platform) => {
-                            const active = draftFilters.platform === platform.value;
-                            return (
-                              <button
-                                key={platform.value}
-                                type="button"
-                                onClick={() => setDraftValue('platform', active ? '' : platform.value)}
-                                className={`w-full text-left px-3 py-2 border transition-all font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${active ? 'border-vault-cyan text-vault-cyan bg-vault-cyan/10' : 'border-vault-border text-vault-muted bg-transparent hover:border-vault-cyan/50'}`}
-                                style={{ fontSize: '0.65rem' }}
-                                aria-pressed={active}
-                              >
-                                {active && <span aria-hidden="true">&gt; </span>}{platform.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </FilterAccordionSection>
-
-            <FilterAccordionSection
-              id="filter-year"
-              title="AÑO DE LANZAMIENTO"
-              color="text-vault-yellow"
-              isOpen={openSections.year}
-              activeCount={draftFilters.year ? 1 : 0}
-              onToggle={() => toggleSection('year')}
-            >
-              <div className="space-y-3">
-                <div>
-                  <p className="mb-2 font-mono-custom text-vault-muted" style={{ fontSize: '0.6rem' }}>AÑOS RÁPIDOS</p>
-                  <div className="flex flex-wrap gap-2">
-                    {QUICK_YEARS.map((year) => {
-                      const active = draftFilters.year === String(year);
-                      return (
-                        <button
-                          key={year}
-                          type="button"
-                          onClick={() => { setDraftValue('year', String(year)); setYearError(''); }}
-                          className={`border px-2 py-1.5 font-mono-custom transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${active ? 'border-vault-yellow bg-vault-yellow/10 text-vault-yellow' : 'border-vault-border text-vault-muted hover:border-vault-yellow hover:text-vault-yellow'}`}
-                          style={{ fontSize: '0.62rem' }}
-                          aria-pressed={active}
-                        >
-                          {year}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <form onSubmit={handleYearSubmit} className="space-y-2">
-                  <label className="block font-mono-custom text-vault-muted" style={{ fontSize: '0.6rem' }} htmlFor="year-custom">
-                    AÑO PERSONALIZADO ({MIN_YEAR}-{MAX_YEAR})
-                  </label>
-                  <input
-                    id="year-custom"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="\\d{4}"
-                    maxLength={4}
-                    value={draftFilters.year}
-                    onChange={(event) => {
-                      const next = normalizeDraftYear(event.target.value);
-                      setDraftValue('year', next);
-                      if (yearError) setYearError('');
-                    }}
-                    placeholder="1998"
-                    className="w-full min-w-0 bg-vault-card2 border border-vault-border px-3 py-2 text-vault-text outline-none focus:border-vault-primary font-mono-custom"
-                    style={{ fontSize: '0.7rem' }}
-                    aria-invalid={yearError ? 'true' : 'false'}
-                    aria-describedby={yearError ? 'year-error' : undefined}
-                  />
-                  {yearError && (
-                    <p id="year-error" className="font-mono-custom text-vault-red" style={{ fontSize: '0.6rem' }} role="alert">
-                      {yearError}
-                    </p>
-                  )}
-                  <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem' }}>
-                    El año se aplica con el botón general.
-                  </p>
-                </form>
-
-                <div className="flex items-center justify-between gap-3 border-t border-vault-border pt-2">
-                  <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.6rem' }}>
-                    {draftFilters.year ? `AÑO SELECCIONADO: ${draftFilters.year}` : 'SIN AÑO SELECCIONADO'}
-                  </p>
-                  {draftFilters.year && (
-                    <button
-                      type="button"
-                      onClick={() => { setDraftValue('year', ''); setYearError(''); }}
-                      className="font-mono-custom text-vault-muted underline decoration-vault-border underline-offset-2 transition-colors hover:text-vault-red focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
-                      style={{ fontSize: '0.6rem' }}
-                    >
-                      QUITAR
-                    </button>
-                  )}
-                </div>
-              </div>
-            </FilterAccordionSection>
-
-            <FilterAccordionSection
-              id="filter-score"
-              title="PUNTUACIÓN RAWG"
-              color="text-vault-green"
-              isOpen={openSections.score}
-              activeCount={draftFilters.minScore > 0 ? 1 : 0}
-              onToggle={() => toggleSection('score')}
-            >
-              <div>
-                <label className="block mb-2 font-mono-custom text-vault-muted" style={{ fontSize: '0.62rem' }} htmlFor="score-filter">
-                  MÍNIMO: {draftFilters.minScore > 0 ? `${draftFilters.minScore}/5` : 'CUALQUIER PUNTUACIÓN'}
-                </label>
-                <input
-                  id="score-filter"
-                  type="range"
-                  min={0}
-                  max={5}
-                  step={1}
-                  value={draftFilters.minScore}
-                  onChange={handleMinScoreChangeDraft}
-                  className="w-full accent-vault-primary"
-                  style={{ cursor: 'pointer' }}
-                />
-                <div className="flex justify-between mt-1">
-                  <span className="text-xs text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>0</span>
-                  <span className="text-xs text-vault-muted font-mono-custom" style={{ fontSize: '0.6rem' }}>5</span>
-                </div>
-                <p className="mt-2 font-mono-custom text-vault-muted" style={{ fontSize: '0.58rem', lineHeight: 1.6 }}>
-                  Escala RAWG 0-5. Con un mínimo activo, se excluyen juegos sin valoraciones verificables.
-                </p>
-              </div>
-            </FilterAccordionSection>
-
-            <div className="border border-vault-border bg-vault-card/40 p-3 space-y-2">
-              {hasPendingFilterChanges && (
-                <p className="font-mono-custom text-vault-yellow" style={{ fontSize: '0.6rem' }} aria-live="polite">
-                  Hay cambios sin aplicar.
-                </p>
-              )}
-              <button
-                type="button"
-                onClick={() => applyDraftFilters({ closeMobile: true })}
-                disabled={!canApplyFilters}
-                className={`w-full border px-3 py-2.5 font-mono-custom transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary ${canApplyFilters ? 'border-vault-primary bg-vault-primary text-vault-bg hover:shadow-primary' : 'cursor-not-allowed border-vault-border text-vault-muted bg-transparent opacity-60'}`}
-                style={{ fontSize: '0.68rem', letterSpacing: '0.06em' }}
-              >
-                APLICAR FILTROS
-              </button>
-              <button
-                type="button"
-                onClick={clearAllFiltersAndSearch}
-                className="w-full py-2 border border-vault-border hover:border-vault-red hover:text-vault-red transition-all text-vault-muted font-mono-custom focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
-                style={{ fontSize: '0.65rem' }}
-              >
-                X LIMPIAR FILTROS
-              </button>
-            </div>
-          </aside>
-        </div>
-
+        <CatalogSidebar isMobileFiltersOpen={isMobileFiltersOpen} setIsMobileFiltersOpen={setIsMobileFiltersOpen} activeFilterCount={activeFilterCount} openSections={openSections} toggleSection={toggleSection} draftFilters={draftFilters} setDraftValue={setDraftValue} openPlatformGroups={openPlatformGroups} togglePlatformGroup={togglePlatformGroup} handleYearSubmit={handleYearSubmit} yearError={yearError} setYearError={setYearError} handleMinScoreChangeDraft={handleMinScoreChangeDraft} hasPendingFilterChanges={hasPendingFilterChanges} canApplyFilters={canApplyFilters} applyDraftFilters={applyDraftFilters} clearAllFiltersAndSearch={clearAllFiltersAndSearch} />
         <div>
           <div className="mb-4 flex flex-col gap-3 border border-vault-border bg-vault-card/40 p-3">
             <div className="flex items-center justify-between gap-3">

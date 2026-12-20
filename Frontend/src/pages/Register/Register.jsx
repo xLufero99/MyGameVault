@@ -77,6 +77,85 @@ function getRegisterErrorState(error) {
   };
 }
 
+function RegisterPasswordFields({ showPassword, setShowPassword, passwordRef, confirmPasswordRef, values, handleChange, handleBlur, passwordError, confirmPasswordError, isSubmitting }) {
+  return (
+    <>
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <label htmlFor="register-password" className="block font-mono-custom text-xs sm:text-[0.82rem] tracking-[0.06em] text-vault-muted">
+                    CONTRASEÑA
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((current) => !current)}
+                    className="font-mono-custom text-[0.68rem] sm:text-xs text-vault-cyan hover:text-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary disabled:opacity-60"
+                    aria-pressed={showPassword}
+                    aria-controls="register-password register-confirm-password"
+                    aria-label={showPassword ? "Ocultar contraseñas" : "Mostrar contraseñas"}
+                    disabled={isSubmitting}
+                  >
+                    {showPassword ? "OCULTAR" : "MOSTRAR"}
+                  </button>
+                </div>
+                <input
+                  ref={passwordRef}
+                  id="register-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={values.password}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                  aria-invalid={passwordError ? "true" : "false"}
+                  aria-describedby={passwordError ? "register-password-error" : "register-password-help"}
+                  className="w-full min-h-11 border border-vault-border bg-vault-card2 px-3 py-3 font-mono-custom text-base text-vault-text outline-none transition-colors placeholder:text-vault-muted/70 focus:border-vault-primary"
+                  placeholder="Mínimo 8 caracteres"
+                  minLength={PASSWORD_MIN}
+                  maxLength={PASSWORD_MAX}
+                  disabled={isSubmitting}
+                />
+                {passwordError ? (
+                  <p id="register-password-error" className="mt-2 font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-red">
+                    {passwordError}
+                  </p>
+                ) : (
+                  <p id="register-password-help" className="mt-2 font-mono-custom text-[0.68rem] sm:text-xs leading-relaxed text-vault-muted">
+                    Entre 8 y 128 caracteres.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="register-confirm-password" className="mb-2 block font-mono-custom text-xs sm:text-[0.82rem] tracking-[0.06em] text-vault-muted">
+                  CONFIRMAR CONTRASEÑA
+                </label>
+                <input
+                  ref={confirmPasswordRef}
+                  id="register-confirm-password"
+                  name="confirmPassword"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={values.confirmPassword}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                  aria-invalid={confirmPasswordError ? "true" : "false"}
+                  aria-describedby={confirmPasswordError ? "register-confirm-password-error" : undefined}
+                  className="w-full min-h-11 border border-vault-border bg-vault-card2 px-3 py-3 font-mono-custom text-base text-vault-text outline-none transition-colors placeholder:text-vault-muted/70 focus:border-vault-primary"
+                  placeholder="Repite tu contraseña"
+                  minLength={PASSWORD_MIN}
+                  maxLength={PASSWORD_MAX}
+                  disabled={isSubmitting}
+                />
+                {confirmPasswordError && (
+                  <p id="register-confirm-password-error" className="mt-2 font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-red">
+                    {confirmPasswordError}
+                  </p>
+                )}
+              </div>
+    </>
+  );
+}
+
 function Register() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -300,79 +379,7 @@ function Register() {
                 )}
               </div>
 
-              <div>
-                <div className="mb-2 flex items-center justify-between gap-3">
-                  <label htmlFor="register-password" className="block font-mono-custom text-xs sm:text-[0.82rem] tracking-[0.06em] text-vault-muted">
-                    CONTRASEÑA
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((current) => !current)}
-                    className="font-mono-custom text-[0.68rem] sm:text-xs text-vault-cyan hover:text-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary disabled:opacity-60"
-                    aria-pressed={showPassword}
-                    aria-controls="register-password register-confirm-password"
-                    aria-label={showPassword ? "Ocultar contraseñas" : "Mostrar contraseñas"}
-                    disabled={isSubmitting}
-                  >
-                    {showPassword ? "OCULTAR" : "MOSTRAR"}
-                  </button>
-                </div>
-                <input
-                  ref={passwordRef}
-                  id="register-password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  value={values.password}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                  aria-invalid={passwordError ? "true" : "false"}
-                  aria-describedby={passwordError ? "register-password-error" : "register-password-help"}
-                  className="w-full min-h-11 border border-vault-border bg-vault-card2 px-3 py-3 font-mono-custom text-base text-vault-text outline-none transition-colors placeholder:text-vault-muted/70 focus:border-vault-primary"
-                  placeholder="Mínimo 8 caracteres"
-                  minLength={PASSWORD_MIN}
-                  maxLength={PASSWORD_MAX}
-                  disabled={isSubmitting}
-                />
-                {passwordError ? (
-                  <p id="register-password-error" className="mt-2 font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-red">
-                    {passwordError}
-                  </p>
-                ) : (
-                  <p id="register-password-help" className="mt-2 font-mono-custom text-[0.68rem] sm:text-xs leading-relaxed text-vault-muted">
-                    Entre 8 y 128 caracteres.
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="register-confirm-password" className="mb-2 block font-mono-custom text-xs sm:text-[0.82rem] tracking-[0.06em] text-vault-muted">
-                  CONFIRMAR CONTRASEÑA
-                </label>
-                <input
-                  ref={confirmPasswordRef}
-                  id="register-confirm-password"
-                  name="confirmPassword"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  value={values.confirmPassword}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                  aria-invalid={confirmPasswordError ? "true" : "false"}
-                  aria-describedby={confirmPasswordError ? "register-confirm-password-error" : undefined}
-                  className="w-full min-h-11 border border-vault-border bg-vault-card2 px-3 py-3 font-mono-custom text-base text-vault-text outline-none transition-colors placeholder:text-vault-muted/70 focus:border-vault-primary"
-                  placeholder="Repite tu contraseña"
-                  minLength={PASSWORD_MIN}
-                  maxLength={PASSWORD_MAX}
-                  disabled={isSubmitting}
-                />
-                {confirmPasswordError && (
-                  <p id="register-confirm-password-error" className="mt-2 font-mono-custom text-xs sm:text-[0.78rem] leading-relaxed text-vault-red">
-                    {confirmPasswordError}
-                  </p>
-                )}
-              </div>
-
+              <RegisterPasswordFields showPassword={showPassword} setShowPassword={setShowPassword} passwordRef={passwordRef} confirmPasswordRef={confirmPasswordRef} values={values} handleChange={handleChange} handleBlur={handleBlur} passwordError={passwordError} confirmPasswordError={confirmPasswordError} isSubmitting={isSubmitting} />
               <div className="pt-2">
                 <button
                   type="submit"
