@@ -7,10 +7,10 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.reviews.models import Review
 from app.ratings.models import Rating
-from app.users.models import User
 from app.reviews.likes_models import ReviewLike
+from app.reviews.models import Review
+from app.users.models import User
 
 
 class ReviewRepository:

@@ -10,7 +10,6 @@ from app.core.db import get_db
 from app.core.dependencies import require_admin
 from app.games.models import Game, Genre, Platform
 from app.games.rawg import get_rawg_game, get_rawg_resource, search_rawg_games
-from app.games.youtube import get_cached_or_search
 from app.games.repository import GameRepository
 from app.games.schemas import (
     ExternalGameRead,
@@ -25,6 +24,7 @@ from app.games.schemas import (
     PlatformCreate,
     PlatformRead,
 )
+from app.games.youtube import get_cached_or_search
 from app.users.models import User
 
 router = APIRouter(prefix="/games", tags=["games"])

@@ -1,9 +1,10 @@
 """Rutas del módulo users."""
 
-import uuid
 import json
-from urllib.request import Request, urlopen
+import uuid
 from math import ceil
+from urllib.request import Request as UrlRequest
+from urllib.request import urlopen
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
@@ -12,11 +13,20 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.dependencies import get_optional_current_user, require_user
-from app.core.security import create_password_reset_token, decode_password_reset_token, hash_password
 from app.core.rate_limit import check_rate_limit
+from app.core.security import (
+    create_password_reset_token,
+    decode_password_reset_token,
+    hash_password,
+)
+from app.games.models import Game
+from app.lists.models import UserGameList
+from app.reviews.models import Review
 from app.users.models import User
 from app.users.repository import UserRepository
 from app.users.schemas import (
+    PasswordResetConfirm,
+    PasswordResetRequest,
     PublicLibraryCounts,
     PublicLibraryItem,
     PublicLibraryResponse,
@@ -26,14 +36,9 @@ from app.users.schemas import (
     UserProfileUpdate,
     UserRead,
     UserRegister,
-    PasswordResetRequest,
-    PasswordResetConfirm,
-    UserStats,
     UserSearchRead,
+    UserStats,
 )
-from app.lists.models import GameListStatus, UserGameList
-from app.games.models import Game
-from app.reviews.models import Review
 from app.users.service import (
     delete_user_account,
     get_user_stats,
@@ -49,7 +54,8 @@ profile_router = APIRouter(prefix="/users", tags=["users"])
 @profile_router.get("/search", response_model=list[UserSearchRead])
 def search_users(q: str = Query(default="", min_length=1, max_length=30), limit: int = Query(default=20, ge=1, le=50), session: Session = Depends(get_db)) -> list[UserSearchRead]:
     pattern = f"%{q.strip()}%"
-    if not q.strip(): return []
+    if not q.strip():
+        return []
     users = session.scalars(select(User).where(User.deleted_at.is_(None), User.username.ilike(pattern)).order_by(User.username.asc()).limit(limit)).all()
     return [{"id": item.id, "username": item.username, "avatar_url": item.avatar_url} for item in users]
 
@@ -84,7 +90,7 @@ def _send_reset_email(email: str, username: str, token: str) -> None:
             "to": [{"email": email, "name": username}],
             "subject": "Restablece tu contraseña de MyGameVault",
             "htmlContent": f"<p>Hola {username},</p><p>Restablece tu contraseña aquí: <a href=\"{link}\">Crear nueva contraseña</a></p><p>El enlace caduca en 30 minutos.</p>"}
-    request = Request("https://api.brevo.com/v3/smtp/email", data=json.dumps(body).encode(),
+    request = UrlRequest("https://api.brevo.com/v3/smtp/email", data=json.dumps(body).encode(),
                       headers={"api-key": settings.brevo_api_key, "Content-Type": "application/json"}, method="POST")
     with urlopen(request, timeout=10):
         pass

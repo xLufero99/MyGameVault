@@ -9,16 +9,21 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.dependencies import get_optional_current_user, require_user
 from app.games.models import Game
-from app.reviews.models import Review
-from app.reviews.repository import ReviewRepository
-from app.reviews.schemas import ReviewCreate, ReviewPublicRead, ReviewRead, ReviewUpdate
-from app.reviews.schemas import ReviewRatingCreate
-from app.reviews.service import ReviewService, create_review
-from app.users.models import User
 from app.games.service import ensure_game_from_rawg
 from app.ratings.models import Rating
 from app.ratings.repository import RatingRepository
 from app.reviews.likes_models import ReviewLike
+from app.reviews.models import Review
+from app.reviews.repository import ReviewRepository
+from app.reviews.schemas import (
+    ReviewCreate,
+    ReviewPublicRead,
+    ReviewRatingCreate,
+    ReviewRead,
+    ReviewUpdate,
+)
+from app.reviews.service import ReviewService, create_review
+from app.users.models import User
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
