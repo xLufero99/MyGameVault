@@ -1,7 +1,7 @@
 """Cache de vídeos públicos asociados a juegos externos."""
 
-from datetime import datetime
 import uuid
+from datetime import datetime
 
 from sqlalchemy import DateTime, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column

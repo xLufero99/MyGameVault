@@ -13,7 +13,6 @@ from fastapi import HTTPException
 
 from app.core.config import settings
 
-
 PLATFORM_IDS = {
     "android": "21",
     "ios": "3",

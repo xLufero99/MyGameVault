@@ -10,12 +10,12 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.dependencies import require_user
 from app.games.models import Game
+from app.games.service import ensure_game_from_rawg
 from app.ratings.models import Rating
 from app.ratings.repository import RatingRepository
 from app.ratings.schemas import RatingCreate, RatingRead, RatingSummary
 from app.ratings.service import upsert_rating
 from app.users.models import User
-from app.games.service import ensure_game_from_rawg
 
 router = APIRouter(prefix="/ratings", tags=["ratings"])
 

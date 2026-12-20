@@ -3,19 +3,19 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.dependencies import require_user
+from app.games.models import Game
+from app.games.service import ensure_game_from_rawg
 from app.lists.models import UserGameList
 from app.lists.repository import UserGameListRepository
 from app.lists.schemas import UserGameListCreate, UserGameListRead, UserGameListUpdate
 from app.lists.service import UserGameListService, add_to_library
-from app.users.models import User
-from app.games.service import ensure_game_from_rawg
-from app.games.models import Game
 from app.reviews.models import Review
+from app.users.models import User
 
 router = APIRouter(prefix="/lists", tags=["library"])
 
