@@ -26,6 +26,7 @@ from app.reviews.service import ReviewService, create_review
 from app.users.models import User
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
+REVIEW_NOT_FOUND = "Reseña no encontrada"
 
 
 @router.get("/external/{external_id}", response_model=list[ReviewPublicRead])
@@ -96,7 +97,7 @@ def update_review(
     repository = ReviewRepository(session)
     review = repository.get_for_user(review_id, user.id)
     if review is None or review.deleted_at is not None:
-        raise HTTPException(status_code=404, detail="Reseña no encontrada")
+        raise HTTPException(status_code=404, detail=REVIEW_NOT_FOUND)
     if payload.content is not None:
         ReviewService(repository).update(review, payload.content)
     if payload.rating is not None:
@@ -118,7 +119,7 @@ def delete_review(
     repository = ReviewRepository(session)
     review = repository.get_for_user(review_id, user.id)
     if review is None or review.deleted_at is not None:
-        raise HTTPException(status_code=404, detail="Reseña no encontrada")
+        raise HTTPException(status_code=404, detail=REVIEW_NOT_FOUND)
     ReviewService(repository).delete(review)
 
 
@@ -126,7 +127,7 @@ def delete_review(
 def like_review(review_id: uuid.UUID, user: User = Depends(require_user), session: Session = Depends(get_db)) -> None:
     review = session.get(Review, review_id)
     if review is None or review.deleted_at is not None:
-        raise HTTPException(status_code=404, detail="Reseña no encontrada")
+        raise HTTPException(status_code=404, detail=REVIEW_NOT_FOUND)
     if session.scalar(select(ReviewLike).where(ReviewLike.review_id == review_id, ReviewLike.user_id == user.id)) is None:
         session.add(ReviewLike(review_id=review_id, user_id=user.id))
         session.commit()

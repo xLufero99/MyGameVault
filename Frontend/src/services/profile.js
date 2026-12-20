@@ -17,6 +17,7 @@ const STAT_KEYS = [
 ];
 const LIBRARY_STATUS_VALUES = new Set(["playing", "completed", "plan_to_play", "pending", "on_hold", "dropped", "reviewed"]);
 const LIBRARY_COUNT_KEYS = [...LIBRARY_STATUS_VALUES, "favorites", "reviewed"];
+const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 
 export const PUBLIC_LIBRARY_CATEGORIES = [
   { key: "favorites", label: "FAVORITOS", status: null, indicator: "text-vault-yellow", glow: "rgba(255,235,59,0.7)" },
@@ -303,6 +304,47 @@ function httpError(response, payload) {
   });
 }
 
+async function fetchProfileResponse(url, init, signal, timeoutMs) {
+  const controller = new AbortController();
+  let timedOut = false;
+  let externalAborted = false;
+  let timeoutId = null;
+  let rejectAbort;
+  const abortPromise = new Promise((_, reject) => { rejectAbort = reject; });
+  const onExternalAbort = () => {
+    externalAborted = true;
+    controller.abort();
+    rejectAbort(abortedError());
+  };
+
+  if (signal?.aborted) throw abortedError();
+  signal?.addEventListener("abort", onExternalAbort, { once: true });
+  const timeoutPromise = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+      reject(timeoutError());
+    }, timeoutMs);
+  });
+
+  try {
+    const response = await Promise.race([
+      fetch(url, { ...init, signal: controller.signal }),
+      timeoutPromise,
+      abortPromise,
+    ]);
+    return await Promise.race([parseJsonSafe(response), timeoutPromise, abortPromise]).then((payload) => ({ response, payload }));
+  } catch (error) {
+    if (error instanceof ProfileApiError) throw error;
+    if (timedOut) throw timeoutError();
+    if (externalAborted || error?.name === "AbortError" || controller.signal.aborted) throw abortedError();
+    throw networkError();
+  } finally {
+    if (timeoutId !== null) clearTimeout(timeoutId);
+    signal?.removeEventListener("abort", onExternalAbort);
+  }
+}
+
 async function requestJson(
   path,
   { method = "GET", body, signal, timeoutMs = DEFAULT_TIMEOUT_MS, requireToken = false } = {},
@@ -322,82 +364,11 @@ async function requestJson(
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const controller = new AbortController();
-  let timedOut = false;
-  let externalAborted = false;
-  let timeoutId = null;
-
-  const onExternalAbort = () => {
-    externalAborted = true;
-    controller.abort();
-  };
-
-  if (signal) {
-    if (signal.aborted) {
-      externalAborted = true;
-      controller.abort();
-    } else {
-      signal.addEventListener("abort", onExternalAbort, { once: true });
-    }
-  }
-
-  if (externalAborted) {
-    if (signal) signal.removeEventListener("abort", onExternalAbort);
-    throw abortedError();
-  }
-
-  let rejectAbort = null;
-  const abortPromise = new Promise((_, reject) => {
-    rejectAbort = reject;
-  });
-
-  const timeoutPromise = new Promise((_, reject) => {
-    timeoutId = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-      reject(timeoutError());
-    }, timeoutMs);
-  });
-
-  const originalOnExternalAbort = onExternalAbort;
-  const abortHandler = () => {
-    originalOnExternalAbort();
-    rejectAbort?.(abortedError());
-  };
-  if (signal) {
-    signal.removeEventListener("abort", originalOnExternalAbort);
-    signal.addEventListener("abort", abortHandler, { once: true });
-  }
-
-  let response;
-  let payload;
-  try {
-    response = await Promise.race([
-      fetch(url, {
-        method,
-        headers,
-        body: body !== undefined ? JSON.stringify(body) : undefined,
-        signal: controller.signal,
-      }),
-      timeoutPromise,
-      abortPromise,
-    ]);
-    payload = await Promise.race([
-      parseJsonSafe(response),
-      timeoutPromise,
-      abortPromise,
-    ]);
-  } catch (error) {
-    if (error instanceof ProfileApiError) throw error;
-    if (timedOut) throw timeoutError();
-    if (externalAborted || error?.name === "AbortError" || controller.signal.aborted) {
-      throw abortedError();
-    }
-    throw networkError();
-  } finally {
-    if (timeoutId !== null) clearTimeout(timeoutId);
-    if (signal) signal.removeEventListener("abort", abortHandler);
-  }
+  const { response, payload } = await fetchProfileResponse(url, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  }, signal, timeoutMs);
 
   if (response.ok) return payload;
   throw httpError(response, payload);
@@ -450,6 +421,40 @@ export async function getUserLibrary(userId, { page = 1, size = 24, signal } = {
   return validatePublicLibrary(payload);
 }
 
+function addAvatarChange(changes, body, fieldErrors) {
+  if (!hasOwn(changes, "avatar_url")) return;
+  const value = changes.avatar_url;
+  if (value === null) { body.avatar_url = null; return; }
+  if (typeof value !== "string") {
+    fieldErrors.avatar_url = "Usa una URL http:// o https:// válida o deja el campo vacío.";
+    return;
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > AVATAR_URL_MAX_LENGTH) {
+    fieldErrors.avatar_url = `La URL del avatar no puede superar los ${AVATAR_URL_MAX_LENGTH} caracteres.`;
+  } else if (trimmed && !isValidAvatarUrl(trimmed)) {
+    fieldErrors.avatar_url = "Usa una URL http:// o https:// válida o deja el campo vacío.";
+  } else body.avatar_url = trimmed || null;
+}
+
+function addBioChange(changes, body, fieldErrors) {
+  if (!hasOwn(changes, "bio")) return;
+  const value = changes.bio;
+  if (value === null) { body.bio = null; return; }
+  if (typeof value !== "string") {
+    fieldErrors.bio = "La biografía no es válida.";
+    return;
+  }
+  if (value.length > BIO_MAX_LENGTH) fieldErrors.bio = `La biografía no puede superar los ${BIO_MAX_LENGTH} caracteres.`;
+  else body.bio = value.trim() === "" ? null : value;
+}
+
+function addVisibilityChange(changes, field, body, fieldErrors) {
+  if (!hasOwn(changes, field)) return;
+  if (VISIBILITY_VALUES.has(changes[field])) body[field] = changes[field];
+  else fieldErrors[field] = "Selecciona una visibilidad válida.";
+}
+
 export async function updateMyProfile(changes, { signal } = {}) {
   if (!isPlainObject(changes)) {
     throw new ProfileApiError({
@@ -461,53 +466,10 @@ export async function updateMyProfile(changes, { signal } = {}) {
 
   const body = {};
   const fieldErrors = {};
-
-  if (Object.prototype.hasOwnProperty.call(changes, "avatar_url")) {
-    const value = changes.avatar_url;
-    if (value === null) {
-      body.avatar_url = null;
-    } else if (typeof value === "string") {
-      const trimmed = value.trim();
-      if (trimmed.length > AVATAR_URL_MAX_LENGTH) {
-        fieldErrors.avatar_url = `La URL del avatar no puede superar los ${AVATAR_URL_MAX_LENGTH} caracteres.`;
-      } else if (trimmed && !isValidAvatarUrl(trimmed)) {
-        fieldErrors.avatar_url = "Usa una URL http:// o https:// válida o deja el campo vacío.";
-      } else {
-        body.avatar_url = trimmed || null;
-      }
-    } else {
-      fieldErrors.avatar_url = "Usa una URL http:// o https:// válida o deja el campo vacío.";
-    }
-  }
-
-  if (Object.prototype.hasOwnProperty.call(changes, "bio")) {
-    const value = changes.bio;
-    if (value === null) {
-      body.bio = null;
-    } else if (typeof value === "string") {
-      if (value.length > BIO_MAX_LENGTH) {
-        fieldErrors.bio = `La biografía no puede superar los ${BIO_MAX_LENGTH} caracteres.`;
-      } else {
-        body.bio = value.trim() === "" ? null : value;
-      }
-    } else {
-      fieldErrors.bio = "La biografía no es válida.";
-    }
-  }
-
-  if (Object.prototype.hasOwnProperty.call(changes, "profile_visibility")) {
-    const value = changes.profile_visibility;
-    if (VISIBILITY_VALUES.has(value)) {
-      body.profile_visibility = value;
-    } else {
-      fieldErrors.profile_visibility = "Selecciona una visibilidad válida.";
-    }
-  }
-
-  if (Object.prototype.hasOwnProperty.call(changes, "reviewed_games_visibility")) {
-    if (VISIBILITY_VALUES.has(changes.reviewed_games_visibility)) body.reviewed_games_visibility = changes.reviewed_games_visibility;
-    else fieldErrors.reviewed_games_visibility = "Selecciona una visibilidad válida.";
-  }
+  addAvatarChange(changes, body, fieldErrors);
+  addBioChange(changes, body, fieldErrors);
+  addVisibilityChange(changes, "profile_visibility", body, fieldErrors);
+  addVisibilityChange(changes, "reviewed_games_visibility", body, fieldErrors);
 
   if (Object.keys(fieldErrors).length > 0) {
     throw new ProfileApiError({

@@ -84,6 +84,50 @@ function validateYearDraft(value) {
   return { value: normalized, error: '' };
 }
 
+function getCatalogResults(games, minScore, sortBy) {
+  const eligible = games.filter((game) => {
+    const score = game.score;
+    return !(minScore > 0 && !(typeof score === 'number' && Number.isFinite(score) && score >= minScore));
+  });
+  const comparators = {
+    score: (a, b) => (b.score ?? -1) - (a.score ?? -1),
+    year: (a, b) => (b.year || 0) - (a.year || 0),
+    members: (a, b) => b.members - a.members,
+    title: (a, b) => a.title.localeCompare(b.title),
+  };
+  return [...eligible].sort(comparators[sortBy] || comparators.score).slice(0, 24);
+}
+
+function buildActiveFilters({ genre, platform, year, minScore, remove }) {
+  return [
+    genre && { key: 'genre', label: `Género: ${getGenreLabel(genre)}`, onRemove: () => remove('genre') },
+    platform && { key: 'platform', label: `Plataforma: ${getPlatformLabel(platform)}`, onRemove: () => remove('platform') },
+    year && { key: 'year', label: `Año: ${year}`, onRemove: () => remove('year') },
+    minScore > 0 && { key: 'minScore', label: `Puntuación mín.: ${minScore}/5`, onRemove: () => remove('minScore') },
+  ].filter(Boolean);
+}
+
+function CatalogStatus({ loading, games, error }) {
+  return <>
+    {loading && games.length === 0 && !error && (
+      <div className="mb-8 border border-vault-primary bg-vault-card p-6 text-center shadow-card-hover" role="status" aria-live="polite">
+        <div className="mb-3 font-pixel text-vault-primary" style={{ fontSize: '0.8rem', letterSpacing: '0.1em' }}>&gt; SINCRONIZANDO ÚLTIMOS DATOS...</div>
+        <div className="mx-auto h-2 max-w-md overflow-hidden border border-vault-border bg-vault-card2" aria-hidden="true">
+          <div className="h-full w-1/3 animate-pulse bg-vault-primary shadow-[0_0_10px_var(--px-primary)]" />
+        </div>
+        <p className="mt-3 text-xs text-vault-muted font-mono-custom">CONSULTANDO EL CATÁLOGO DE JUEGOS</p>
+      </div>
+    )}
+    {loading && games.length > 0 && <p className="mb-6 text-vault-muted font-mono-custom" role="status" aria-live="polite">&gt; ACTUALIZANDO CATÁLOGO...</p>}
+    {error && (
+      <div className="mb-6 border border-vault-red bg-vault-card p-4 font-mono-custom" role="alert">
+        <p className="text-vault-red">ERROR AL CARGAR EL CATÁLOGO: {error}</p>
+        <p className="mt-2 text-xs text-vault-muted">Comprueba tu conexión o inténtalo de nuevo. Los resultados anteriores no se muestran para evitar confusión.</p>
+      </div>
+    )}
+  </>;
+}
+
 function Games() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [games, setGames] = useState([]);
@@ -261,21 +305,7 @@ function Games() {
   }, [query, page, appliedGenre, appliedPlatform, appliedYear, hasAppliedCatalogFilters]);
 
   const results = useMemo(() => {
-    const filteredGames = games.filter((game) => {
-      const hasScore = typeof game.score === 'number' && Number.isFinite(game.score) && game.score > 0;
-      if (appliedMinScore > 0) {
-        if (!hasScore) return false;
-        if (game.score < appliedMinScore) return false;
-      }
-      return true;
-    });
-
-    return [...filteredGames].sort((a, b) => {
-      if (sortBy === 'score') return (b.score ?? -1) - (a.score ?? -1);
-      if (sortBy === 'year') return (b.year || 0) - (a.year || 0);
-      if (sortBy === 'members') return b.members - a.members;
-      return a.title.localeCompare(b.title);
-    }).slice(0, 24);
+    return getCatalogResults(games, appliedMinScore, sortBy);
   }, [games, appliedMinScore, sortBy]);
 
   function updateParams(changes, options) {
@@ -376,26 +406,16 @@ function Games() {
   }
 
   function removeAppliedFilter(key) {
-    if (key === 'genre') {
-      setDraftFilters((current) => ({ ...current, genre: '' }));
-      updateParams({ genre: '', page: '' });
-      return;
-    }
-    if (key === 'platform') {
-      setDraftFilters((current) => ({ ...current, platform: '' }));
-      updateParams({ platform: '', page: '' });
-      return;
-    }
-    if (key === 'year') {
-      setDraftFilters((current) => ({ ...current, year: '' }));
-      setYearError('');
-      updateParams({ year: '', page: '' });
-      return;
-    }
-    if (key === 'minScore') {
-      setDraftFilters((current) => ({ ...current, minScore: 0 }));
-      updateParams({ minScore: '', page: '' });
-    }
+    const resetters = {
+      genre: () => setDraftFilters((current) => ({ ...current, genre: '' })),
+      platform: () => setDraftFilters((current) => ({ ...current, platform: '' })),
+      year: () => { setDraftFilters((current) => ({ ...current, year: '' })); setYearError(''); },
+      minScore: () => setDraftFilters((current) => ({ ...current, minScore: 0 })),
+    };
+    const reset = Object.prototype.hasOwnProperty.call(resetters, key) ? resetters[key] : null;
+    if (!reset) return;
+    reset();
+    updateParams({ [key]: '', page: '' });
   }
 
   function changePage(nextPage) {
@@ -404,11 +424,13 @@ function Games() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  const activeFilters = [];
-  if (appliedGenre) activeFilters.push({ key: 'genre', label: `Género: ${getGenreLabel(appliedGenre)}`, onRemove: () => removeAppliedFilter('genre') });
-  if (appliedPlatform) activeFilters.push({ key: 'platform', label: `Plataforma: ${getPlatformLabel(appliedPlatform)}`, onRemove: () => removeAppliedFilter('platform') });
-  if (appliedYear) activeFilters.push({ key: 'year', label: `Año: ${appliedYear}`, onRemove: () => removeAppliedFilter('year') });
-  if (appliedMinScore > 0) activeFilters.push({ key: 'minScore', label: `Puntuación mín.: ${appliedMinScore}/5`, onRemove: () => removeAppliedFilter('minScore') });
+  const activeFilters = buildActiveFilters({
+    genre: appliedGenre,
+    platform: appliedPlatform,
+    year: appliedYear,
+    minScore: appliedMinScore,
+    remove: removeAppliedFilter,
+  });
 
   const activeFilterCount = activeFilters.length;
   const hasActiveFilters = activeFilterCount > 0;
@@ -417,28 +439,7 @@ function Games() {
   return (
     <div className="animate-fade max-w-7xl mx-auto px-4 py-10">
       <h1 className="sr-only">Catálogo de juegos</h1>
-      {loading && games.length === 0 && !loadError && (
-        <div className="mb-8 border border-vault-primary bg-vault-card p-6 text-center shadow-card-hover" role="status" aria-live="polite">
-          <div className="mb-3 font-pixel text-vault-primary" style={{ fontSize: '0.8rem', letterSpacing: '0.1em' }}>
-            &gt; SINCRONIZANDO ÚLTIMOS DATOS...
-          </div>
-          <div className="mx-auto h-2 max-w-md overflow-hidden border border-vault-border bg-vault-card2" aria-hidden="true">
-            <div className="h-full w-1/3 animate-pulse bg-vault-primary shadow-[0_0_10px_var(--px-primary)]" />
-          </div>
-          <p className="mt-3 text-xs text-vault-muted font-mono-custom">CONSULTANDO EL CATÁLOGO DE JUEGOS</p>
-        </div>
-      )}
-      {loading && games.length > 0 && (
-        <p className="mb-6 text-vault-muted font-mono-custom" role="status" aria-live="polite">
-          &gt; ACTUALIZANDO CATÁLOGO...
-        </p>
-      )}
-      {loadError && (
-        <div className="mb-6 border border-vault-red bg-vault-card p-4 font-mono-custom" role="alert">
-          <p className="text-vault-red">ERROR AL CARGAR EL CATÁLOGO: {loadError}</p>
-          <p className="mt-2 text-xs text-vault-muted">Comprueba tu conexión o inténtalo de nuevo. Los resultados anteriores no se muestran para evitar confusión.</p>
-        </div>
-      )}
+      <CatalogStatus loading={loading} games={games} error={loadError} />
 
       <div className="mb-8">
         <div className="relative">

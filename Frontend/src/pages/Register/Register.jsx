@@ -34,6 +34,38 @@ function getRegisterErrors(values) {
   return errors;
 }
 
+function startChestCloseAudio() {
+  if (!chestCloseAudio) return;
+  chestCloseAudio.pause();
+  chestCloseAudio.currentTime = 0;
+  chestCloseAudio.muted = true;
+  chestCloseAudio.play().catch(() => {});
+}
+
+function playChestCloseAudio() {
+  if (!chestCloseAudio) return;
+  chestCloseAudio.muted = false;
+  chestCloseAudio.currentTime = 0;
+  chestCloseAudio.play().catch(() => {});
+}
+
+function stopChestCloseAudio() {
+  if (!chestCloseAudio) return;
+  chestCloseAudio.pause();
+  chestCloseAudio.currentTime = 0;
+  chestCloseAudio.muted = false;
+}
+
+function getRegisterErrorState(error) {
+  const fieldErrors = error?.fieldErrors && typeof error.fieldErrors === "object" ? error.fieldErrors : {};
+  const hasFieldErrors = Object.keys(fieldErrors).length > 0;
+  return {
+    fieldErrors,
+    formError: hasFieldErrors ? "" : (error?.message || "No se pudo crear la cuenta. Inténtalo de nuevo."),
+    hasFieldErrors,
+  };
+}
+
 function Register() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -123,12 +155,7 @@ function Register() {
     }
     isSubmittingRef.current = true;
     setIsSubmitting(true);
-    if (chestCloseAudio) {
-      chestCloseAudio.pause();
-      chestCloseAudio.currentTime = 0;
-      chestCloseAudio.muted = true;
-      chestCloseAudio.play().catch(() => {});
-    }
+    startChestCloseAudio();
     try {
       await register({
         email: values.email.trim(),
@@ -136,11 +163,7 @@ function Register() {
         password: values.password,
       });
       setIsChestClosed(true);
-      if (chestCloseAudio) {
-        chestCloseAudio.muted = false;
-        chestCloseAudio.currentTime = 0;
-        chestCloseAudio.play().catch(() => {});
-      }
+      playChestCloseAudio();
       window.setTimeout(() => {
         navigate("/login", {
           replace: true,
@@ -151,16 +174,11 @@ function Register() {
         });
       }, 1000);
     } catch (error) {
-      if (chestCloseAudio) {
-        chestCloseAudio.pause();
-        chestCloseAudio.currentTime = 0;
-        chestCloseAudio.muted = false;
-      }
-      const nextFieldErrors = error?.fieldErrors && typeof error.fieldErrors === "object" ? error.fieldErrors : {};
-      const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
-      setFieldErrors(nextFieldErrors);
-      setFormError(hasFieldErrors ? "" : (error?.message || "No se pudo crear la cuenta. Inténtalo de nuevo."));
-      if (hasFieldErrors) requestFocus(nextFieldErrors);
+      stopChestCloseAudio();
+      const nextError = getRegisterErrorState(error);
+      setFieldErrors(nextError.fieldErrors);
+      setFormError(nextError.formError);
+      if (nextError.hasFieldErrors) requestFocus(nextError.fieldErrors);
     } finally {
       isSubmittingRef.current = false;
       setIsSubmitting(false);

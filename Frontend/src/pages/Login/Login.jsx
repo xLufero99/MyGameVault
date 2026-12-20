@@ -23,6 +23,18 @@ function getLoginErrors(values) {
   return errors;
 }
 
+function focusLoginError(errors, requestFocus) {
+  requestFocus(errors.identifier ? "identifier" : "password");
+}
+
+function loginErrorState(error) {
+  const fieldErrors = error?.fieldErrors && typeof error.fieldErrors === "object" ? error.fieldErrors : {};
+  return {
+    fieldErrors,
+    formError: Object.keys(fieldErrors).length ? "" : (error?.message || "No se pudo iniciar sesión. Inténtalo de nuevo."),
+  };
+}
+
 function Login() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -90,8 +102,7 @@ function Login() {
     setSuccessMessage("");
     setFieldErrors({});
     if (Object.keys(localErrors).length > 0) {
-      if (localErrors.identifier) requestFocus("identifier");
-      else if (localErrors.password) requestFocus("password");
+      focusLoginError(localErrors, requestFocus);
       focusPending();
       return;
     }
@@ -114,12 +125,10 @@ function Login() {
         pendingAudio.currentTime = 0;
         pendingAudio.muted = false;
       }
-      const nextFieldErrors = error?.fieldErrors && typeof error.fieldErrors === "object" ? error.fieldErrors : {};
-      const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
-      setFieldErrors(nextFieldErrors);
-      setFormError(hasFieldErrors ? "" : (error?.message || "No se pudo iniciar sesión. Inténtalo de nuevo."));
-      if (nextFieldErrors.identifier) requestFocus("identifier");
-      else if (nextFieldErrors.password) requestFocus("password");
+      const nextError = loginErrorState(error);
+      setFieldErrors(nextError.fieldErrors);
+      setFormError(nextError.formError);
+      if (Object.keys(nextError.fieldErrors).length) focusLoginError(nextError.fieldErrors, requestFocus);
     } finally {
       isSubmittingRef.current = false;
       setIsSubmitting(false);

@@ -40,6 +40,16 @@ function feedbackError(error, fallbackMessage) {
   };
 }
 
+function isRequestCancelled(error, signal, active) {
+  return !active || signal.aborted || error?.isAborted || error?.name === "AbortError";
+}
+
+function retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey) {
+  if (error?.status !== 401 || !handleUnauthorized(snapshot) || !hadStoredToken) return false;
+  setRetryKey((current) => current + 1);
+  return true;
+}
+
 function coverKey(entry) {
   if (entry?.external_id !== null && entry?.external_id !== undefined) return `external-${entry.external_id}`;
   if (entry?.game_id) return `game-${entry.game_id}`;
@@ -57,6 +67,37 @@ function pickCoverUrl(game) {
     if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
   }
   return "";
+}
+
+function collectCoverRequests(items) {
+  const seedCovers = {};
+  const missingCovers = [];
+  for (const entry of items) {
+    const key = coverKey(entry);
+    if (key === null) continue;
+    if (entry.cover_url) seedCovers[key] = entry.cover_url;
+    else if (entry.external_id !== null && entry.external_id !== undefined) missingCovers.push(entry);
+  }
+  return { seedCovers, missingCovers };
+}
+
+function updateCover(setCoverState, key, entryKey, coverUrl) {
+  setCoverState((current) => current.key === key
+    ? { ...current, items: { ...current.items, [entryKey]: coverUrl } }
+    : current);
+}
+
+async function loadMissingLibraryCovers(entries, { key, signal, isActive, setCoverState }) {
+  await mapWithConcurrency(entries, COVER_CONCURRENCY, async (entry) => {
+    if (!isActive() || signal.aborted) return;
+    const entryKey = coverKey(entry);
+    try {
+      const game = await getDiscoverGame(entry.external_id, { signal });
+      if (isActive() && !signal.aborted) updateCover(setCoverState, key, entryKey, pickCoverUrl(game));
+    } catch (error) {
+      if (!isRequestCancelled(error, signal, isActive())) updateCover(setCoverState, key, entryKey, "");
+    }
+  }, signal);
 }
 
 async function mapWithConcurrency(items, limit, mapper, signal) {
@@ -132,6 +173,27 @@ function StatePanel({ title, message, onRetry, showExplore = false }) {
   );
 }
 
+function renderLibraryStatus({ validUserId, isAuthLoading, currentView, handleRetry }) {
+  if (!validUserId) return <StatePanel title="IDENTIFICADOR NO VÁLIDO" message="El identificador del usuario no tiene el formato esperado. Revisa la dirección o vuelve al catálogo." showExplore />;
+  if (isAuthLoading || currentView.status === "loading") return <StatePanel title="CARGANDO BIBLIOTECA..." message="Consultando la biblioteca en el servidor." />;
+  if (currentView.status === "private") {
+    return <StatePanel title="BIBLIOTECA PRIVADA" message={`La biblioteca de ${currentView.profile?.username || "este usuario"} no está disponible públicamente.`} showExplore />;
+  }
+  if (currentView.status === "error") {
+    const isNotFound = currentView.error?.status === 404;
+    return <StatePanel
+      title={isNotFound ? "USUARIO NO ENCONTRADO" : "NO SE PUDO CARGAR LA BIBLIOTECA"}
+      message={currentView.error?.message || "No se pudo cargar la biblioteca. Inténtalo de nuevo."}
+      onRetry={handleRetry}
+      showExplore={isNotFound}
+    />;
+  }
+  if (!currentView.profile || !currentView.data) {
+    return <StatePanel title="NO SE PUDO CARGAR LA BIBLIOTECA" message="La respuesta del servidor no contiene un perfil o una biblioteca válida." onRetry={handleRetry} showExplore />;
+  }
+  return null;
+}
+
 function LibraryCard({ entry, coverUrl }) {
   const title = typeof entry.title === "string" && entry.title.trim() ? entry.title.trim() : "Juego sin título";
   const path = gamePath(entry);
@@ -200,14 +262,8 @@ export default function PublicLibrary() {
       try {
         profile = await getProfile(userId, { signal: controller.signal });
       } catch (error) {
-        if (!active || controller.signal.aborted || error?.isAborted || error?.name === "AbortError") return;
-        if (error?.status === 401) {
-          const handled = handleUnauthorized(snapshot);
-          if (handled && hadStoredToken) {
-            setRetryKey((current) => current + 1);
-            return;
-          }
-        }
+        if (isRequestCancelled(error, controller.signal, active)) return;
+        if (retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey)) return;
         setViewState({
           key,
           status: "error",
@@ -230,15 +286,8 @@ export default function PublicLibrary() {
         if (!active || controller.signal.aborted) return;
         setViewState({ key, status: "success", profile, data, error: null });
       } catch (error) {
-        if (!active || controller.signal.aborted || error?.isAborted || error?.name === "AbortError") return;
-
-        if (error?.status === 401) {
-          const handled = handleUnauthorized(snapshot);
-          if (handled && hadStoredToken) {
-            setRetryKey((current) => current + 1);
-            return;
-          }
-        }
+        if (isRequestCancelled(error, controller.signal, active)) return;
+        if (retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey)) return;
         if (error?.status === 403) {
           setViewState({ key, status: "private", profile, data: null, error: null });
           return;
@@ -307,33 +356,14 @@ export default function PublicLibrary() {
     let active = true;
 
     async function loadCovers() {
-      const seedCovers = {};
-      const missingCovers = [];
-      for (const entry of visibleItems) {
-        const keyForCover = coverKey(entry);
-        if (keyForCover === null) continue;
-        if (entry.cover_url) seedCovers[keyForCover] = entry.cover_url;
-        else if (entry.external_id !== null && entry.external_id !== undefined) missingCovers.push(entry);
-      }
+      const { seedCovers, missingCovers } = collectCoverRequests(visibleItems);
       setCoverState({ key, items: seedCovers });
-
-      await mapWithConcurrency(missingCovers, COVER_CONCURRENCY, async (entry) => {
-        if (!active || controller.signal.aborted) return;
-        const keyForCover = coverKey(entry);
-        try {
-          const game = await getDiscoverGame(entry.external_id, { signal: controller.signal });
-          if (!active || controller.signal.aborted) return;
-          const coverUrl = pickCoverUrl(game);
-          setCoverState((current) => current.key === key
-            ? { ...current, items: { ...current.items, [keyForCover]: coverUrl } }
-            : current);
-        } catch (error) {
-          if (error?.isAborted || error?.name === "AbortError" || controller.signal.aborted || !active) return;
-          setCoverState((current) => current.key === key
-            ? { ...current, items: { ...current.items, [keyForCover]: "" } }
-            : current);
-        }
-      }, controller.signal);
+      await loadMissingLibraryCovers(missingCovers, {
+        key,
+        signal: controller.signal,
+        isActive: () => active,
+        setCoverState,
+      });
     }
 
     loadCovers();
@@ -343,72 +373,10 @@ export default function PublicLibrary() {
     };
   }, [coverRequestKey, visibleItems]);
 
-  if (!validUserId) {
-    return (
-      <StatePanel
-        title="IDENTIFICADOR NO VÁLIDO"
-        message="El identificador del usuario no tiene el formato esperado. Revisa la dirección o vuelve al catálogo."
-        showExplore
-      />
-    );
-  }
-
-  if (isAuthLoading || (currentView.key !== requestKey && !viewState.key)) {
-    return <StatePanel title="CARGANDO BIBLIOTECA..." message="Comprobando la sesión y cargando la biblioteca pública." />;
-  }
-
-  if (currentView.status === "loading") {
-    return <StatePanel title="CARGANDO BIBLIOTECA..." message="Consultando la biblioteca en el servidor." />;
-  }
-
-  if (currentView.status === "error") {
-    const errorStatus = currentView.error?.status;
-    const isNotFound = errorStatus === 404;
-    const title = isNotFound ? "USUARIO NO ENCONTRADO" : "NO SE PUDO CARGAR LA BIBLIOTECA";
-
-    return (
-      <StatePanel
-        title={title}
-        message={currentView.error?.message || "No se pudo cargar la biblioteca. Inténtalo de nuevo."}
-        onRetry={handleRetry}
-        showExplore={isNotFound}
-      />
-    );
-  }
-
+  const statusView = renderLibraryStatus({ validUserId, isAuthLoading, currentView, handleRetry });
+  if (statusView) return statusView;
   const profile = currentView.profile;
-  if (!profile) {
-    return (
-      <StatePanel
-        title="NO SE PUDO CARGAR EL BIBLIOTECA"
-        message="La respuesta del servidor no contiene un perfil válido."
-        onRetry={handleRetry}
-        showExplore
-      />
-    );
-  }
-
-  if (currentView.status === "private") {
-    return (
-      <StatePanel
-        title="BIBLIOTECA PRIVADA"
-        message={`La biblioteca de ${profile.username} no está disponible públicamente.`}
-        showExplore
-      />
-    );
-  }
-
   const data = currentView.data;
-  if (!data) {
-    return (
-      <StatePanel
-        title="NO SE PUDO CARGAR LA BIBLIOTECA"
-        message="La respuesta del servidor no contiene una biblioteca válida."
-        onRetry={handleRetry}
-        showExplore
-      />
-    );
-  }
 
   const isOwner = Boolean(viewerId && viewerId === profile.id);
   const username = typeof profile.username === "string" && profile.username.trim() ? profile.username.trim() : "Usuario";

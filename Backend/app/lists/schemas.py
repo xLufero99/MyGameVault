@@ -29,7 +29,6 @@ class UserGameListRead(UserGameListBase):
     year: int | None = None
     cover_url: str | None = None
     reviewed: bool = False
-    reviewed: bool = False
 
 
 class UserGameListCreate(BaseModel):

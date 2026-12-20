@@ -41,21 +41,30 @@ function normalizeImageUrl(url) {
   return typeof url === "string" && url.trim() ? url.trim() : "";
 }
 
+function resolveCoverSource(raw, optimized, failed) {
+  const failedForCurrent = failed.raw === raw && failed.optimized === optimized;
+  const failedOptimized = failedForCurrent && failed.optimizedSrc === optimized;
+  const failedRaw = failedForCurrent && failed.rawSrc === raw;
+  if (!raw || failedRaw) return "";
+  return failedOptimized && optimized !== raw ? raw : (optimized || raw);
+}
+
+function nextFailedSources(current, raw, optimized, src) {
+  const same = current.raw === raw && current.optimized === optimized;
+  const prevOptimized = same ? current.optimizedSrc : "";
+  const prevRaw = same ? current.rawSrc : "";
+  if (src === optimized && optimized !== raw) return { raw, optimized, optimizedSrc: optimized, rawSrc: prevRaw };
+  return { raw, optimized, optimizedSrc: prevOptimized, rawSrc: raw };
+}
+
 function CoverImage({ game, isActive, shouldLoad, reducedMotion, onStatus }) {
   const raw = normalizeImageUrl(game?.cover);
   const optimized = raw ? getOptimizedRawgImage(raw) : "";
   const [failed, setFailed] = useState({ raw: "", optimized: "", optimizedSrc: "", rawSrc: "" });
 
-  const failedForCurrent = failed.raw === raw && failed.optimized === optimized;
-  const failedOptimized = failedForCurrent && failed.optimizedSrc === optimized;
-  const failedRaw = failedForCurrent && failed.rawSrc === raw;
-  const src = !raw
-    ? ""
-    : failedOptimized && optimized !== raw
-      ? (failedRaw ? "" : raw)
-      : failedRaw
-        ? ""
-        : (optimized || raw);
+  const src = resolveCoverSource(raw, optimized, failed);
+  const failedRaw = failed.raw === raw && failed.optimized === optimized && failed.rawSrc === raw;
+  const failedOptimized = failed.raw === raw && failed.optimized === optimized && failed.optimizedSrc === optimized;
   const showImage = Boolean(src) && shouldLoad;
 
   useEffect(() => {
@@ -86,17 +95,7 @@ function CoverImage({ game, isActive, shouldLoad, reducedMotion, onStatus }) {
           fetchPriority={isActive ? "high" : "auto"}
           decoding="async"
           onLoad={() => onStatus?.(game?.id, "loaded")}
-          onError={() => {
-            setFailed((current) => {
-              const same = current.raw === raw && current.optimized === optimized;
-              const prevOptimized = same ? current.optimizedSrc : "";
-              const prevRaw = same ? current.rawSrc : "";
-              if (src === optimized && optimized !== raw) {
-                return { raw, optimized, optimizedSrc: optimized, rawSrc: prevRaw };
-              }
-              return { raw, optimized, optimizedSrc: prevOptimized || (src === optimized ? optimized : ""), rawSrc: raw };
-            });
-          }}
+          onError={() => setFailed((current) => nextFailedSources(current, raw, optimized, src))}
         />
       ) : (
         <div

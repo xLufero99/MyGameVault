@@ -37,6 +37,24 @@ function validateValues(values) {
   return errors;
 }
 
+function focusProfileError(errors, refs) {
+  const firstError = ["avatar_url", "bio", "profile_visibility", "reviewed_games_visibility"].find((field) => errors[field]);
+  refs[firstError]?.current?.focus();
+}
+
+function buildProfilePayload(values, baseValues) {
+  const payload = {};
+  const avatar = values.avatar_url.trim() || null;
+  const baseAvatar = baseValues.avatar_url.trim() || null;
+  const bio = values.bio.trim() === "" ? null : values.bio;
+  const baseBio = baseValues.bio.trim() === "" ? null : baseValues.bio;
+  if (avatar !== baseAvatar) payload.avatar_url = avatar;
+  if (bio !== baseBio) payload.bio = bio;
+  if (values.profile_visibility !== baseValues.profile_visibility) payload.profile_visibility = values.profile_visibility;
+  if (values.reviewed_games_visibility !== baseValues.reviewed_games_visibility) payload.reviewed_games_visibility = values.reviewed_games_visibility;
+  return payload;
+}
+
 export default function ProfileEditForm({ user, onSubmit, onCancel }) {
   const [baseValues, setBaseValues] = useState(() => valuesFromUser(user));
   const [values, setValues] = useState(() => valuesFromUser(user));
@@ -112,9 +130,12 @@ export default function ProfileEditForm({ user, onSubmit, onCancel }) {
 
     const errors = validateValues(values);
     if (Object.keys(errors).length > 0) {
-      if (errors.avatar_url) avatarRef.current?.focus();
-      else if (errors.bio) bioRef.current?.focus();
-      else if (errors.profile_visibility) visibilityRef.current?.focus();
+      focusProfileError(errors, {
+        avatar_url: avatarRef,
+        bio: bioRef,
+        profile_visibility: visibilityRef,
+        reviewed_games_visibility: visibilityRef,
+      });
       return;
     }
 
@@ -128,13 +149,7 @@ export default function ProfileEditForm({ user, onSubmit, onCancel }) {
       return;
     }
 
-    const payload = {};
-    if (normalizedAvatar !== baseAvatar) payload.avatar_url = normalizedAvatar;
-    if (normalizedBio !== baseBio) payload.bio = normalizedBio;
-    if (values.profile_visibility !== baseValues.profile_visibility) {
-      payload.profile_visibility = values.profile_visibility;
-    }
-    if (values.reviewed_games_visibility !== baseValues.reviewed_games_visibility) payload.reviewed_games_visibility = values.reviewed_games_visibility;
+    const payload = buildProfilePayload(values, baseValues);
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -162,9 +177,12 @@ export default function ProfileEditForm({ user, onSubmit, onCancel }) {
       const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
       setFormError(hasFieldErrors ? "" : (error?.message || "No se pudo guardar el perfil. Inténtalo de nuevo."));
 
-      if (nextFieldErrors.avatar_url) avatarRef.current?.focus();
-      else if (nextFieldErrors.bio) bioRef.current?.focus();
-      else if (nextFieldErrors.profile_visibility) visibilityRef.current?.focus();
+      focusProfileError(nextFieldErrors, {
+        avatar_url: avatarRef,
+        bio: bioRef,
+        profile_visibility: visibilityRef,
+        reviewed_games_visibility: visibilityRef,
+      });
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
       submittingRef.current = false;

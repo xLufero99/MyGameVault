@@ -29,6 +29,9 @@ PLATFORM_IDS = {
 _DISCOVER_CACHE: dict[str, tuple[float, dict]] = {}
 _DISCOVER_CACHE_TTL_SECONDS = 300
 _DISCOVER_CACHE_MAX_ENTRIES = 100
+_RAWG_API_KEY_MISSING = "RAWG_API_KEY no está configurada"
+_RAWG_REQUEST_FAILED = "No se pudo consultar RAWG"
+_JSON_CONTENT_TYPE = "application/json"
 
 
 def search_rawg_games(
@@ -41,7 +44,7 @@ def search_rawg_games(
     ordering: str | None = None,
 ) -> dict:
     if not settings.rawg_api_key:
-        raise HTTPException(status_code=503, detail="RAWG_API_KEY no está configurada")
+        raise HTTPException(status_code=503, detail=_RAWG_API_KEY_MISSING)
 
     # El catálogo debe priorizar lanzamientos recientes, no el orden popular
     # predeterminado de RAWG.
@@ -70,7 +73,7 @@ def search_rawg_games(
     if cached:
         _DISCOVER_CACHE.pop(cache_key, None)
     url = f"{settings.rawg_api_url.rstrip('/')}/games?{urlencode(query)}"
-    request = Request(url, headers={"Accept": "application/json"})
+    request = Request(url, headers={"Accept": _JSON_CONTENT_TYPE})
     try:
         with urlopen(request, timeout=10) as response:
             data = json.loads(response.read().decode("utf-8"))
@@ -80,37 +83,37 @@ def search_rawg_games(
             _DISCOVER_CACHE[cache_key] = (time.monotonic(), data)
             return data
     except (HTTPError, URLError, TimeoutError) as exc:
-        raise HTTPException(status_code=502, detail="No se pudo consultar RAWG") from exc
+        raise HTTPException(status_code=502, detail=_RAWG_REQUEST_FAILED) from exc
 
 
 def get_rawg_game(game_id: int) -> dict:
     if not settings.rawg_api_key:
-        raise HTTPException(status_code=503, detail="RAWG_API_KEY no está configurada")
+        raise HTTPException(status_code=503, detail=_RAWG_API_KEY_MISSING)
     url = f"{settings.rawg_api_url.rstrip('/')}/games/{game_id}?{urlencode({'key': settings.rawg_api_key})}"
-    request = Request(url, headers={"Accept": "application/json"})
+    request = Request(url, headers={"Accept": _JSON_CONTENT_TYPE})
     try:
         with urlopen(request, timeout=10) as response:
             return json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
         if exc.code == 404:
             raise HTTPException(status_code=404, detail="Juego no encontrado en RAWG") from exc
-        raise HTTPException(status_code=502, detail="No se pudo consultar RAWG") from exc
+        raise HTTPException(status_code=502, detail=_RAWG_REQUEST_FAILED) from exc
     except (URLError, TimeoutError) as exc:
-        raise HTTPException(status_code=502, detail="No se pudo consultar RAWG") from exc
+        raise HTTPException(status_code=502, detail=_RAWG_REQUEST_FAILED) from exc
 
 
 def get_rawg_resource(game_id: int, resource: str) -> dict:
     if resource not in {"screenshots", "movies"}:
         raise HTTPException(status_code=400, detail="Recurso RAWG no permitido")
     if not settings.rawg_api_key:
-        raise HTTPException(status_code=503, detail="RAWG_API_KEY no está configurada")
+        raise HTTPException(status_code=503, detail=_RAWG_API_KEY_MISSING)
     url = f"{settings.rawg_api_url.rstrip('/')}/games/{game_id}/{resource}?{urlencode({'key': settings.rawg_api_key})}"
     try:
-        with urlopen(Request(url, headers={"Accept": "application/json"}), timeout=10) as response:
+        with urlopen(Request(url, headers={"Accept": _JSON_CONTENT_TYPE}), timeout=10) as response:
             return json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
         if exc.code == 404:
             raise HTTPException(status_code=404, detail="Recurso no encontrado en RAWG") from exc
-        raise HTTPException(status_code=502, detail="No se pudo consultar RAWG") from exc
+        raise HTTPException(status_code=502, detail=_RAWG_REQUEST_FAILED) from exc
     except (URLError, TimeoutError) as exc:
-        raise HTTPException(status_code=502, detail="No se pudo consultar RAWG") from exc
+        raise HTTPException(status_code=502, detail=_RAWG_REQUEST_FAILED) from exc

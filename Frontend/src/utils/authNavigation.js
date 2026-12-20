@@ -24,25 +24,27 @@ function isAllowedPathname(pathname) {
   return false;
 }
 
+function getReturnCandidate(value) {
+  if (typeof value === "string") return value;
+  if (!value || typeof value !== "object") return "";
+  const pathname = typeof value.pathname === "string" ? value.pathname : "";
+  const search = typeof value.search === "string" ? value.search : "";
+  const hash = typeof value.hash === "string" ? value.hash : "";
+  return `${pathname}${search}${hash}`;
+}
+
+function isUnsafeReturnCandidate(candidate) {
+  return !candidate
+    || candidate.length > 2048
+    || /[\u0000-\u001f\u007f\\]/.test(candidate)
+    || !candidate.startsWith("/")
+    || candidate.startsWith("//")
+    || /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(candidate);
+}
+
 export function sanitizeReturnTo(value) {
-  let candidate = "";
-
-  if (typeof value === "string") {
-    candidate = value;
-  } else if (value && typeof value === "object") {
-    const pathname = typeof value.pathname === "string" ? value.pathname : "";
-    const search = typeof value.search === "string" ? value.search : "";
-    const hash = typeof value.hash === "string" ? value.hash : "";
-    candidate = `${pathname}${search}${hash}`;
-  }
-
-  if (!candidate || typeof candidate !== "string") return DEFAULT_AUTH_REDIRECT;
-  if (candidate.length > 2048) return DEFAULT_AUTH_REDIRECT;
-  if (candidate.split("").some((ch) => { const c = ch.charCodeAt(0); return c <= 31 || c === 127; })) return DEFAULT_AUTH_REDIRECT;
-  if (candidate.includes("\\")) return DEFAULT_AUTH_REDIRECT;
-  if (!candidate.startsWith("/")) return DEFAULT_AUTH_REDIRECT;
-  if (candidate.startsWith("//")) return DEFAULT_AUTH_REDIRECT;
-  if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(candidate)) return DEFAULT_AUTH_REDIRECT;
+  const candidate = getReturnCandidate(value);
+  if (isUnsafeReturnCandidate(candidate)) return DEFAULT_AUTH_REDIRECT;
 
   try {
     const url = new URL(candidate, "https://mygamevault.local");

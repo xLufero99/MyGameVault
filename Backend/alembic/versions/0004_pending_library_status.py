@@ -26,4 +26,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # PostgreSQL no permite eliminar un valor de ENUM de forma segura. Mantener
+    # `pending` evita conversiones destructivas en filas que ya lo utilizan.
     pass

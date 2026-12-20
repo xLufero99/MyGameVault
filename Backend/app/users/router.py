@@ -49,6 +49,7 @@ from app.users.service import (
 
 router = APIRouter(tags=["auth"])
 profile_router = APIRouter(prefix="/users", tags=["users"])
+USER_NOT_FOUND = "Usuario no encontrado"
 
 
 @profile_router.get("/search", response_model=list[UserSearchRead])
@@ -120,6 +121,47 @@ def reset_password(payload: PasswordResetConfirm, session: Session = Depends(get
     return {"message": "Contraseña actualizada correctamente."}
 
 
+def _external_game_id(game: Game) -> int | None:
+    value = game.external_id
+    return int(value) if value and value.isdigit() else None
+
+
+def _get_reviewed_game_ids(session: Session, user_id: uuid.UUID, game_ids: list[uuid.UUID], can_view: bool) -> set[uuid.UUID]:
+    if not game_ids or not can_view:
+        return set()
+    return set(session.scalars(select(Review.game_id).where(
+        Review.user_id == user_id, Review.deleted_at.is_(None), Review.game_id.in_(game_ids)
+    )).all())
+
+
+def _build_library_counts(all_rows: list[UserGameList], reviewed_ids: set[uuid.UUID], user_id: uuid.UUID, can_view: bool, session: Session) -> dict[str, int]:
+    counts = {
+        "playing": 0, "completed": 0, "plan_to_play": 0, "pending": 0,
+        "on_hold": 0, "dropped": 0, "favorites": 0, "reviewed": 0,
+    }
+    for row in all_rows:
+        counts[row.status.value] += 1
+        counts["favorites"] += int(row.favorite)
+        counts["reviewed"] += int(row.game_id in reviewed_ids)
+    if not can_view:
+        counts["reviewed"] = int(session.scalar(select(func.count(Review.id)).where(
+            Review.user_id == user_id, Review.deleted_at.is_(None)
+        )) or 0)
+    return counts
+
+
+def _public_library_item(game_id: uuid.UUID, game: Game, status_value: str, favorite: bool, reviewed: bool) -> PublicLibraryItem:
+    return PublicLibraryItem(
+        game_id=game_id,
+        external_id=_external_game_id(game),
+        title=game.title,
+        cover_url=game.cover_url,
+        status=status_value,
+        favorite=favorite,
+        reviewed=reviewed,
+    )
+
+
 @router.get("/me", response_model=UserRead)
 def current_user(user: User = Depends(require_user)) -> User:
     return user
@@ -133,7 +175,7 @@ def get_profile(
 ) -> UserProfileRead:
     profile = UserRepository(session).get(user_id)
     if profile is None or profile.deleted_at is not None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=USER_NOT_FOUND)
 
     is_owner = viewer is not None and viewer.id == profile.id
     if is_owner:
@@ -170,7 +212,7 @@ def profile_stats(
 ) -> UserStats:
     profile = UserRepository(session).get(user_id)
     if profile is None or profile.deleted_at is not None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=USER_NOT_FOUND)
     is_owner = viewer is not None and viewer.id == profile.id
     if profile.profile_visibility.value != "public" and not is_owner:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Perfil privado")
@@ -187,7 +229,7 @@ def public_library(
 ) -> PublicLibraryResponse:
     profile = UserRepository(session).get(user_id)
     if profile is None or profile.deleted_at is not None:
-        raise HTTPException(status_code=404, detail="Usuario no encontrado")
+        raise HTTPException(status_code=404, detail=USER_NOT_FOUND)
     is_owner = viewer is not None and viewer.id == profile.id
     if profile.profile_visibility.value != "public" and not is_owner:
         raise HTTPException(status_code=403, detail="Perfil privado")
@@ -200,43 +242,20 @@ def public_library(
         .order_by(UserGameList.updated_at.desc())
         .offset((page - 1) * size).limit(size)
     ).all()
-    counts = {
-        "playing": 0, "completed": 0, "plan_to_play": 0, "pending": 0,
-        "on_hold": 0, "dropped": 0, "favorites": 0, "reviewed": 0,
-    }
     all_rows = session.scalars(base).all()
     game_ids = [row.game_id for row in all_rows]
-    reviewed_ids = set(session.scalars(select(Review.game_id).where(
-        Review.user_id == user_id, Review.deleted_at.is_(None), Review.game_id.in_(game_ids)
-    )).all()) if game_ids and can_view_reviewed else set()
-    for row in all_rows:
-        counts[row.status.value] += 1
-        counts["favorites"] += int(row.favorite)
-        counts["reviewed"] += int(row.game_id in reviewed_ids)
-    items = []
-    for row in rows:
-        external_id = int(row.game.external_id) if row.game and row.game.external_id and row.game.external_id.isdigit() else None
-        items.append(PublicLibraryItem(
-            game_id=row.game_id,
-            external_id=external_id,
-            title=row.game.title,
-            cover_url=row.game.cover_url,
-            status=row.status.value,
-            favorite=row.favorite,
-            reviewed=row.game_id in reviewed_ids,
-        ))
+    reviewed_ids = _get_reviewed_game_ids(session, user_id, game_ids, can_view_reviewed)
+    counts = _build_library_counts(all_rows, reviewed_ids, user_id, can_view_reviewed, session)
+    items = [_public_library_item(row.game_id, row.game, row.status.value, row.favorite, row.game_id in reviewed_ids) for row in rows]
     listed_game_ids = {item.game_id for item in items}
     review_rows = session.execute(select(Review, Game).join(Game, Game.id == Review.game_id).where(Review.user_id == user_id, Review.deleted_at.is_(None))).all() if can_view_reviewed else []
-    if not can_view_reviewed:
-        counts["reviewed"] = int(session.scalar(select(func.count(Review.id)).where(Review.user_id == user_id, Review.deleted_at.is_(None))) or 0)
     review_only = [(review, game) for review, game in review_rows if review.game_id not in {row.game_id for row in all_rows}]
     counts["reviewed"] += len(review_only)
     total += len(review_only)
     for review, game in review_rows:
         if review.game_id in listed_game_ids:
             continue
-        external_id = int(game.external_id) if game.external_id and game.external_id.isdigit() else None
-        items.append(PublicLibraryItem(game_id=review.game_id, external_id=external_id, title=game.title, cover_url=game.cover_url, status="reviewed", favorite=False, reviewed=True))
+        items.append(_public_library_item(review.game_id, game, "reviewed", False, True))
     return PublicLibraryResponse(items=items, total=total, page=page, size=size, pages=ceil(total / size) if total else 0, counts=PublicLibraryCounts(**counts), reviewed_private=not can_view_reviewed)
 
 

@@ -56,6 +56,16 @@ function pickCoverUrl(game) {
   return "";
 }
 
+function isRequestCancelled(error, signal, active) {
+  return !active || signal.aborted || error?.isAborted || error?.name === "AbortError";
+}
+
+function retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey) {
+  if (error?.status !== 401 || !handleUnauthorized(snapshot) || !hadStoredToken) return false;
+  setRetryKey((current) => current + 1);
+  return true;
+}
+
 async function mapWithConcurrency(items, limit, mapper, signal) {
   let index = 0;
   async function worker() {
@@ -97,6 +107,37 @@ function collectVisibleEntries(items) {
       seen.add(key);
       return true;
     });
+}
+
+function collectCoverRequests(items) {
+  const seedCovers = {};
+  const missingCovers = [];
+  for (const entry of items) {
+    const key = coverKey(entry);
+    if (key === null) continue;
+    if (entry.cover_url) seedCovers[key] = entry.cover_url;
+    else if (entry.external_id !== null && entry.external_id !== undefined) missingCovers.push(entry);
+  }
+  return { seedCovers, missingCovers };
+}
+
+function updateCover(setCoverState, key, entryKey, coverUrl) {
+  setCoverState((current) => current.key === key
+    ? { ...current, items: { ...current.items, [entryKey]: coverUrl } }
+    : current);
+}
+
+async function loadMissingPreviewCovers(entries, { key, signal, isActive, setCoverState }) {
+  await mapWithConcurrency(entries, COVER_CONCURRENCY, async (entry) => {
+    if (!isActive() || signal.aborted) return;
+    const entryKey = coverKey(entry);
+    try {
+      const game = await getDiscoverGame(entry.external_id, { signal });
+      if (isActive() && !signal.aborted) updateCover(setCoverState, key, entryKey, pickCoverUrl(game));
+    } catch (error) {
+      if (!isRequestCancelled(error, signal, isActive())) updateCover(setCoverState, key, entryKey, "");
+    }
+  }, signal);
 }
 
 export function LibraryCover({ entry, coverUrl }) {
@@ -223,43 +264,17 @@ export default function ProfileLibraryPreview({ profileUserId = null, isOwner = 
         setLibraryState({ key, status: "success", data, error: null });
 
         const visibleEntries = collectVisibleEntries(data.items);
-        const seedCovers = {};
-        const missingCovers = [];
-        for (const entry of visibleEntries) {
-          const keyForCover = coverKey(entry);
-          if (keyForCover === null) continue;
-          if (entry.cover_url) seedCovers[keyForCover] = entry.cover_url;
-          else if (entry.external_id !== null && entry.external_id !== undefined) missingCovers.push(entry);
-        }
+        const { seedCovers, missingCovers } = collectCoverRequests(visibleEntries);
         setCoverState({ key, items: seedCovers });
-
-        await mapWithConcurrency(missingCovers, COVER_CONCURRENCY, async (entry) => {
-          if (!active || controller.signal.aborted) return;
-          const keyForCover = coverKey(entry);
-          try {
-            const game = await getDiscoverGame(entry.external_id, { signal: controller.signal });
-            if (!active || controller.signal.aborted) return;
-            const coverUrl = pickCoverUrl(game);
-            setCoverState((current) => current.key === key
-              ? { ...current, items: { ...current.items, [keyForCover]: coverUrl } }
-              : current);
-          } catch (error) {
-            if (error?.isAborted || error?.name === "AbortError" || controller.signal.aborted || !active) return;
-            setCoverState((current) => current.key === key
-              ? { ...current, items: { ...current.items, [keyForCover]: "" } }
-              : current);
-          }
-        }, controller.signal);
+        await loadMissingPreviewCovers(missingCovers, {
+          key,
+          signal: controller.signal,
+          isActive: () => active,
+          setCoverState,
+        });
       } catch (error) {
-        if (!active || controller.signal.aborted || error?.isAborted || error?.name === "AbortError") return;
-
-        if (error?.status === 401) {
-          const handled = handleUnauthorized(snapshot);
-          if (handled && hadStoredToken) {
-            setRetryKey((current) => current + 1);
-            return;
-          }
-        }
+        if (isRequestCancelled(error, controller.signal, active)) return;
+        if (retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey)) return;
         if (error?.status === 403) {
           setLibraryState({ key, status: "restricted", data: null, error: null });
           return;

@@ -27,6 +27,16 @@ function feedbackError(error, fallbackMessage) {
   };
 }
 
+function isRequestCancelled(error, signal, active) {
+  return !active || signal.aborted || error?.isAborted || error?.name === "AbortError";
+}
+
+function retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey) {
+  if (error?.status !== 401 || !handleUnauthorized(snapshot) || !hadStoredToken) return false;
+  setRetryKey((current) => current + 1);
+  return true;
+}
+
 function StatePanel({ title, message, onRetry, showExplore = false }) {
   return (
     <div className="animate-fade mx-auto max-w-2xl px-4 py-10 sm:py-14">
@@ -61,6 +71,30 @@ function StatePanel({ title, message, onRetry, showExplore = false }) {
   );
 }
 
+function renderProfileStatus(validUserId, isAuthLoading, currentProfile, handleRetry) {
+  if (!validUserId) return <StatePanel title="IDENTIFICADOR NO VÁLIDO" message="El identificador del perfil no tiene el formato esperado. Revisa la dirección o vuelve al catálogo." showExplore />;
+  if (isAuthLoading || currentProfile.status === "loading") return <StatePanel title="CARGANDO PERFIL..." message="Consultando la información del perfil en el servidor." />;
+  if (currentProfile.status === "error") {
+    const isNotFound = currentProfile.error?.status === 404;
+    const isForbidden = currentProfile.error?.status === 403;
+    const title = isNotFound ? "USUARIO NO ENCONTRADO" : isForbidden ? "PERFIL NO DISPONIBLE" : "NO SE PUDO CARGAR EL PERFIL";
+    return <StatePanel title={title} message={currentProfile.error?.message || "No se pudo cargar el perfil. Inténtalo de nuevo."} onRetry={handleRetry} showExplore={isNotFound || isForbidden} />;
+  }
+  if (!currentProfile.profile) return <StatePanel title="NO SE PUDO CARGAR EL PERFIL" message="La respuesta del servidor no contiene un perfil válido." onRetry={handleRetry} showExplore />;
+  return null;
+}
+
+function getStatsView(statsState, requestKey, isPrivateVisitor) {
+  if (isPrivateVisitor) return { status: "idle", data: null, error: "" };
+  if (statsState.key !== requestKey || statsState.status !== "success") {
+    if (statsState.status === "error" && statsState.key === requestKey) {
+      return { status: "error", data: null, error: statsState.error?.message || "No se pudieron cargar las estadísticas." };
+    }
+    return { status: "loading", data: null, error: "" };
+  }
+  return { status: "success", data: statsState.data, error: "" };
+}
+
 export default function PublicProfile() {
   const { userId } = useParams();
   const navigate = useNavigate();
@@ -92,19 +126,10 @@ export default function PublicProfile() {
       try {
         profile = await getProfile(userId, { signal: controller.signal });
       } catch (error) {
-        if (!active || controller.signal.aborted || error?.isAborted) return;
+        if (isRequestCancelled(error, controller.signal, active)) return;
+        if (retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey)) return;
         if (error?.status === 401) {
-          const handled = handleUnauthorized(snapshot);
-          if (handled && hadStoredToken) {
-            setRetryKey((current) => current + 1);
-            return;
-          }
-          setProfileState({
-            key,
-            status: "error",
-            profile: null,
-            error: feedbackError(error, "No se pudo verificar tu sesión. Inténtalo de nuevo."),
-          });
+          setProfileState({ key, status: "error", profile: null, error: feedbackError(error, "No se pudo verificar tu sesión. Inténtalo de nuevo.") });
           return;
         }
         setProfileState({
@@ -130,19 +155,10 @@ export default function PublicProfile() {
         if (!active || controller.signal.aborted) return;
         setStatsState({ key, status: "success", data: stats, error: null });
       } catch (error) {
-        if (!active || controller.signal.aborted || error?.isAborted) return;
+        if (isRequestCancelled(error, controller.signal, active)) return;
+        if (retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey)) return;
         if (error?.status === 401) {
-          const handled = handleUnauthorized(snapshot);
-          if (handled && hadStoredToken) {
-            setRetryKey((current) => current + 1);
-            return;
-          }
-          setStatsState({
-            key,
-            status: "error",
-            data: null,
-            error: feedbackError(error, "No se pudieron cargar las estadísticas."),
-          });
+          setStatsState({ key, status: "error", data: null, error: feedbackError(error, "No se pudieron cargar las estadísticas.") });
           return;
         }
         if (error?.status === 403) {
@@ -170,98 +186,26 @@ export default function PublicProfile() {
     setRetryKey((current) => current + 1);
   }, []);
 
-  if (!validUserId) {
-    return (
-      <StatePanel
-        title="IDENTIFICADOR NO VÁLIDO"
-        message="El identificador del perfil no tiene el formato esperado. Revisa la dirección o vuelve al catálogo."
-        showExplore
-      />
-    );
-  }
-
-  if (isAuthLoading) {
-    return (
-      <StatePanel
-        title="CARGANDO PERFIL..."
-        message="Comprobando tu sesión antes de cargar el perfil."
-      />
-    );
-  }
-
   const currentProfile = profileState.key === requestKey
     ? profileState
     : { key: requestKey, status: "loading", profile: null, error: null };
-
-  if (currentProfile.status === "loading") {
-    return (
-      <StatePanel
-        title="CARGANDO PERFIL..."
-        message="Consultando la información del perfil en el servidor."
-      />
-    );
-  }
-
-  if (currentProfile.status === "error") {
-    const errorStatus = currentProfile.error?.status;
-    const isNotFound = errorStatus === 404;
-    const isForbidden = errorStatus === 403;
-    const title = isNotFound
-      ? "USUARIO NO ENCONTRADO"
-      : isForbidden
-        ? "PERFIL NO DISPONIBLE"
-        : "NO SE PUDO CARGAR EL PERFIL";
-
-    return (
-      <StatePanel
-        title={title}
-        message={currentProfile.error?.message || "No se pudo cargar el perfil. Inténtalo de nuevo."}
-        onRetry={handleRetry}
-        showExplore={isNotFound || isForbidden}
-      />
-    );
-  }
+  const statusPanel = renderProfileStatus(validUserId, isAuthLoading, currentProfile, handleRetry);
+  if (statusPanel) return statusPanel;
 
   const profile = currentProfile.profile;
-  if (!profile) {
-    return (
-      <StatePanel
-        title="NO SE PUDO CARGAR EL PERFIL"
-        message="La respuesta del servidor no contiene un perfil válido."
-        onRetry={handleRetry}
-        showExplore
-      />
-    );
-  }
 
   const isOwner = Boolean(viewerId && viewerId === profile.id);
   const isPrivateVisitor = !isOwner && profile.profile_visibility === "private";
 
-  let statsStatus = "idle";
-  let statsData = null;
-  let statsError = "";
-
-  if (!isPrivateVisitor) {
-    if (statsState.key !== requestKey) {
-      statsStatus = "loading";
-    } else if (statsState.status === "success") {
-      statsStatus = "success";
-      statsData = statsState.data;
-    } else if (statsState.status === "error") {
-      statsStatus = "error";
-      statsError = statsState.error?.message || "No se pudieron cargar las estadísticas.";
-    } else {
-      statsStatus = "loading";
-    }
-  }
+  const statsView = getStatsView(statsState, requestKey, isPrivateVisitor);
 
   return (
     <ProfileView
       profile={profile}
       isOwner={isOwner}
-      statsStatus={statsStatus}
-      stats={statsData}
-      statsError={statsError}
+      statsStatus={statsView.status}
+      stats={statsView.data}
+      statsError={statsView.error}
       onRetryStats={isPrivateVisitor ? undefined : handleRetry}
       onEdit={isOwner ? () => navigate("/profile") : undefined}
     />

@@ -64,24 +64,14 @@ function fieldFromLoc(loc) {
 function translateValidationMessage(field, message) {
   const lower = typeof message === "string" ? message.toLowerCase() : "";
   if (lower.includes("valid email")) return "Escribe un correo electrónico válido.";
-  if (field === "username" && (lower.includes("at least") || lower.includes("least 3"))) {
-    return "El nombre de usuario debe tener entre 3 y 30 caracteres.";
-  }
-  if (field === "username" && (lower.includes("at most") || lower.includes("most 30"))) {
-    return "El nombre de usuario debe tener entre 3 y 30 caracteres.";
-  }
-  if (field === "password" && (lower.includes("at least") || lower.includes("least 8"))) {
-    return "La contraseña debe tener entre 8 y 128 caracteres.";
-  }
-  if (field === "password" && (lower.includes("at most") || lower.includes("most 128"))) {
-    return "La contraseña debe tener entre 8 y 128 caracteres.";
-  }
-  if (field === "identifier" && (lower.includes("at least") || lower.includes("least 3"))) {
-    return "El usuario o correo debe tener entre 3 y 255 caracteres.";
-  }
-  if (field === "identifier" && (lower.includes("at most") || lower.includes("most 255"))) {
-    return "El usuario o correo debe tener entre 3 y 255 caracteres.";
-  }
+  const lengthMessages = {
+    username: "El nombre de usuario debe tener entre 3 y 30 caracteres.",
+    password: "La contraseña debe tener entre 8 y 128 caracteres.",
+    identifier: "El usuario o correo debe tener entre 3 y 255 caracteres.",
+  };
+  const rule = lengthMessages[field];
+  const lengthError = lower.includes("at least") || lower.includes("at most") || lower.includes("least ") || lower.includes("most ");
+  if (rule && lengthError) return rule;
   if (lower.includes("field required") || lower.includes("missing")) return "Este campo es obligatorio.";
   if (lower.includes("empty")) return "Este campo no puede estar vacío.";
   return "Revisa este campo.";
@@ -160,32 +150,15 @@ async function requestJson(path, options = {}, { timeoutMs = DEFAULT_TIMEOUT_MS,
   if (response.ok) return payload;
 
   const fieldErrors = response.status === 422 ? buildFieldErrors(payload) : {};
-  let message = "No se pudo completar la solicitud. Inténtalo de nuevo.";
-
-  if (response.status === 401) {
-    message = unauthorizedMessage;
-  } else if (response.status === 409) {
-    const detail = typeof payload?.detail === "string" ? payload.detail.toLowerCase() : "";
-    const hasEmail = detail.includes("email");
-    const hasUsername = detail.includes("username");
-    if (hasEmail && hasUsername) {
-      message = "El correo o nombre de usuario ya está registrado.";
-    } else if (hasEmail) {
-      fieldErrors.email = "Este correo ya está registrado.";
-      message = "Revisa el campo marcado.";
-    } else if (hasUsername) {
-      fieldErrors.username = "Este nombre de usuario ya está registrado.";
-      message = "Revisa el campo marcado.";
-    } else {
-      message = "El correo o nombre de usuario ya está registrado.";
-    }
-  } else if (response.status === 422) {
-    message = Object.keys(fieldErrors).length > 0
-      ? "Revisa los campos marcados."
-      : "Algunos datos no son válidos. Revisa el formulario.";
-  } else if (response.status >= 500) {
-    message = "No se pudo completar la solicitud por un problema del servidor. Inténtalo más tarde.";
-  }
+  const message = response.status === 401
+    ? unauthorizedMessage
+    : response.status === 409
+      ? applyConflictErrors(payload, fieldErrors)
+      : response.status === 422
+        ? (Object.keys(fieldErrors).length ? "Revisa los campos marcados." : "Algunos datos no son válidos. Revisa el formulario.")
+        : response.status >= 500
+          ? "No se pudo completar la solicitud por un problema del servidor. Inténtalo más tarde."
+          : "No se pudo completar la solicitud. Inténtalo de nuevo.";
 
   throw new AuthApiError({
     message,
@@ -193,6 +166,15 @@ async function requestJson(path, options = {}, { timeoutMs = DEFAULT_TIMEOUT_MS,
     code: typeof payload?.code === "string" ? payload.code : `HTTP_${response.status}`,
     fieldErrors,
   });
+}
+
+function applyConflictErrors(payload, fieldErrors) {
+  const detail = typeof payload?.detail === "string" ? payload.detail.toLowerCase() : "";
+  const hasEmail = detail.includes("email");
+  const hasUsername = detail.includes("username");
+  if (hasEmail && !hasUsername) fieldErrors.email = "Este correo ya está registrado.";
+  if (hasUsername && !hasEmail) fieldErrors.username = "Este nombre de usuario ya está registrado.";
+  return hasEmail !== hasUsername ? "Revisa el campo marcado." : "El correo o nombre de usuario ya está registrado.";
 }
 
 export async function registerUser({ email, username, password }) {
