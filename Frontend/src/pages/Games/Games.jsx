@@ -4,7 +4,7 @@ import GameCard from '../../components/games/GameCard.jsx';
 import { ActiveFilterChip, FilterAccordionSection } from '../../components/games/CatalogFilters.jsx';
 import { ScoreBadge } from '../../components/ui/ScoreBar.jsx';
 import { getDiscoverGames } from '../../services/api.js';
-import { getOptimizedRawgImage } from '../../utils/images.js';
+import RawgImage from '../../components/games/RawgImage.jsx';
 import {
   CATALOG_GENRES,
   CATALOG_PLATFORM_GROUPS,
@@ -111,25 +111,25 @@ function buildActiveFilters({ genre, platform, year, minScore, remove }) {
   ].filter(Boolean);
 }
 
-function CatalogStatus({ loading, games, error }) {
-  return <>
-    {loading && games.length === 0 && !error && (
-      <div className="mb-8 border border-vault-primary bg-vault-card p-6 text-center shadow-card-hover" role="status" aria-live="polite">
-        <div className="mb-3 font-pixel text-vault-primary" style={{ fontSize: '0.8rem', letterSpacing: '0.1em' }}>&gt; SINCRONIZANDO ÚLTIMOS DATOS...</div>
-        <div className="mx-auto h-2 max-w-md overflow-hidden border border-vault-border bg-vault-card2" aria-hidden="true">
-          <div className="h-full w-1/3 animate-pulse bg-vault-primary shadow-[0_0_10px_var(--px-primary)]" />
+function CatalogPlaceholder({ viewMode }) {
+  const isGrid = viewMode === 'grid';
+  return (
+    <div aria-hidden="true" className={isGrid ? 'grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4' : 'space-y-2'}>
+      {Array.from({ length: 8 }, (_, index) => (
+        <div key={index} className="border border-vault-border bg-vault-card">
+          {isGrid ? (
+            <>
+              <div className="aspect-[3/4] animate-pulse bg-vault-card2" />
+              <div className="space-y-2 p-3">
+                <div className="h-[35px] w-4/5 rounded-sm bg-vault-card2" />
+                <div className="h-6 w-1/2 bg-vault-card2" />
+              </div>
+            </>
+          ) : <div className="h-[90px] animate-pulse bg-vault-card2" />}
         </div>
-        <p className="mt-3 text-xs text-vault-muted font-mono-custom">CONSULTANDO EL CATÁLOGO DE JUEGOS</p>
-      </div>
-    )}
-    {loading && games.length > 0 && <p className="mb-6 text-vault-muted font-mono-custom" role="status" aria-live="polite">&gt; ACTUALIZANDO CATÁLOGO...</p>}
-    {error && (
-      <div className="mb-6 border border-vault-red bg-vault-card p-4 font-mono-custom" role="alert">
-        <p className="text-vault-red">ERROR AL CARGAR EL CATÁLOGO: {error}</p>
-        <p className="mt-2 text-xs text-vault-muted">Comprueba tu conexión o inténtalo de nuevo. Los resultados anteriores no se muestran para evitar confusión.</p>
-      </div>
-    )}
-  </>;
+      ))}
+    </div>
+  );
 }
 
 function GenreCatalogFilter({ openSections, toggleSection, draftFilters, setDraftValue }) {
@@ -737,8 +737,6 @@ function Games() {
   return (
     <div className="animate-fade max-w-7xl mx-auto px-4 py-10">
       <h1 className="sr-only">Catálogo de juegos</h1>
-      <CatalogStatus loading={loading} games={games} error={loadError} />
-
       <div className="mb-8">
         <div className="relative">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-vault-primary font-mono-custom" aria-hidden="true">&gt;</span>
@@ -766,14 +764,14 @@ function Games() {
 
       <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-8">
         <CatalogSidebar isMobileFiltersOpen={isMobileFiltersOpen} setIsMobileFiltersOpen={setIsMobileFiltersOpen} activeFilterCount={activeFilterCount} openSections={openSections} toggleSection={toggleSection} draftFilters={draftFilters} setDraftValue={setDraftValue} openPlatformGroups={openPlatformGroups} togglePlatformGroup={togglePlatformGroup} handleYearSubmit={handleYearSubmit} yearError={yearError} setYearError={setYearError} handleMinScoreChangeDraft={handleMinScoreChangeDraft} hasPendingFilterChanges={hasPendingFilterChanges} canApplyFilters={canApplyFilters} applyDraftFilters={applyDraftFilters} clearAllFiltersAndSearch={clearAllFiltersAndSearch} />
-        <div>
+        <div className="min-w-0" aria-busy={loading}>
           <div className="mb-4 flex flex-col gap-3 border border-vault-border bg-vault-card/40 p-3">
             <div className="flex items-center justify-between gap-3">
-              <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.72rem' }}>
+              <p className="font-mono-custom text-vault-muted" style={{ fontSize: '0.72rem' }} aria-live="polite">
                 {query.trim()
                   ? <>RESULTADOS PARA <span className="text-vault-primary">"{query.trim().toUpperCase()}"</span></>
                   : 'CATÁLOGO COMPLETO'}
-                <span className="text-vault-muted/70"> — {catalogMeta.total} VIDEOJUEGOS</span>
+                <span className="text-vault-muted"> — {loading ? 'SINCRONIZANDO…' : `${catalogMeta.total} VIDEOJUEGOS`}</span>
               </p>
               <div className="flex gap-1" aria-label="Cambiar vista">
                 <button
@@ -846,10 +844,18 @@ function Games() {
             </div>
           </div>
 
+          {loadError && (
+            <div className="mb-6 border border-vault-red bg-vault-card p-4 font-mono-custom" role="alert">
+              <p className="text-vault-red">ERROR AL CARGAR EL CATÁLOGO: {loadError}</p>
+              <p className="mt-2 text-xs text-vault-muted">Comprueba tu conexión o inténtalo de nuevo.</p>
+            </div>
+          )}
+          {loading && !loadError && results.length === 0 && <CatalogPlaceholder viewMode={viewMode} />}
+
           {viewMode === 'grid' && results.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
-              {results.map((game) => (
-                <GameCard key={game.id} game={game} scoreMax={5} />
+              {results.map((game, index) => (
+                <GameCard key={game.id} game={game} scoreMax={5} priority={index < 2} titleAs="h2" />
               ))}
             </div>
           )}
@@ -862,28 +868,21 @@ function Games() {
                   to={`/games/${game.id}`}
                   className="flex items-center gap-4 p-3 border border-vault-border bg-vault-card hover:border-vault-primary hover:shadow-card-hover transition-all duration-200 text-left group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
                 >
-                  {game.cover ? (
-                    <img
-                      src={getOptimizedRawgImage(game.cover, 200)}
-                      alt={`Portada de ${game.title}`}
-                      className="w-12 h-16 object-cover shrink-0 border border-vault-border"
-                      loading="lazy"
-                      width="48"
-                      height="64"
-                      onError={(event) => {
-                        if (!event.currentTarget.dataset.original && game.cover) {
-                          event.currentTarget.dataset.original = 'true';
-                          event.currentTarget.src = game.cover;
-                        } else {
-                          event.currentTarget.style.visibility = 'hidden';
-                        }
-                      }}
-                    />
-                  ) : (
-                    <div className="flex h-16 w-12 shrink-0 items-center justify-center border border-vault-border bg-vault-card2 font-pixel text-vault-muted" aria-label="Sin portada">
-                      ?
-                    </div>
-                  )}
+                  <RawgImage
+                    src={game.cover}
+                    size={420}
+                    widths={[200, 420, 640]}
+                    sizes="48px"
+                    alt={`Portada de ${game.title}`}
+                    className="w-12 h-16 object-cover shrink-0 border border-vault-border"
+                    width="48"
+                    height="64"
+                    fallback={(
+                      <div className="flex h-16 w-12 shrink-0 items-center justify-center border border-vault-border bg-vault-card2 font-pixel text-vault-muted" aria-label="Sin portada">
+                        ?
+                      </div>
+                    )}
+                  />
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-sm text-vault-text truncate group-hover:text-vault-primary transition-colors">
                       {game.title}

@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { useEffect, useState } from 'react';
 import GameCard from '../../components/games/GameCard.jsx';
+import RawgImage from '../../components/games/RawgImage.jsx';
 import FeaturedGameCarousel from '../../components/home/FeaturedGameCarousel.jsx';
 import { ScoreBadge, ScoreBar } from '../../components/ui/ScoreBar.jsx';
 import { getDiscoverGames } from '../../services/api.js';
@@ -79,7 +80,7 @@ function rankingColor(index, showBronze = false) {
   if (index === 0) return '#ffeb3b';
   if (showBronze && index === 2) return '#cd7f32';
   if (index < 3) return '#c0c0c0';
-  return '#55556e';
+  return 'var(--px-muted)';
 }
 
 function Home({ isLoggedIn = false }) {
@@ -183,11 +184,16 @@ function Home({ isLoggedIn = false }) {
                     >
                       #{index + 1}
                     </span>
-                    <img
+                    <RawgImage
                       src={game.cover}
                       alt={`Portada de ${game.title}`}
                       className="w-10 h-14 object-cover shrink-0 border border-vault-border"
-                      loading="lazy"
+                      size={200}
+                      widths={[200, 420]}
+                      sizes="40px"
+                      width="40"
+                      height="56"
+                      fallback={<div className="h-14 w-10 shrink-0 border border-vault-border bg-vault-card2" />}
                     />
                     <div className="flex-1 min-w-0">
                       <div className="font-semibold text-sm text-vault-text truncate mb-1 group-hover:text-vault-primary transition-colors">

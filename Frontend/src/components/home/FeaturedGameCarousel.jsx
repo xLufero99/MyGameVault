@@ -59,7 +59,7 @@ function nextFailedSources(current, raw, optimized, src) {
 
 function CoverImage({ game, isActive, shouldLoad, reducedMotion, onStatus }) {
   const raw = normalizeImageUrl(game?.cover);
-  const optimized = raw ? getOptimizedRawgImage(raw) : "";
+  const optimized = raw ? getOptimizedRawgImage(raw, 1280) : "";
   const [failed, setFailed] = useState({ raw: "", optimized: "", optimizedSrc: "", rawSrc: "" });
 
   const src = resolveCoverSource(raw, optimized, failed);
@@ -204,7 +204,7 @@ export default function FeaturedGameCarousel({ games = [] }) {
       return undefined;
     }
 
-    const optimized = getOptimizedRawgImage(raw);
+    const optimized = getOptimizedRawgImage(raw, 1280);
     const primary = optimized || raw;
     const existing = preloadRef.current.get(nextId);
     if (existing === "loaded" || existing === "loading" || existing === "error" || existing === "missing") return undefined;

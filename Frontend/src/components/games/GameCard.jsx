@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { Link } from 'react-router';
 import { ScoreBadge } from '../ui/ScoreBar.jsx';
-import { getOptimizedRawgImage } from '../../utils/images.js';
+import RawgImage from './RawgImage.jsx';
 
 const STATUS_COLORS = {
   playing: 'var(--px-cyan)',
@@ -31,9 +30,7 @@ function CoverFallback({ title }) {
   );
 }
 
-export default function GameCard({ game, showStatus = true, priority = false, scoreMax = 10 }) {
-  const [imageError, setImageError] = useState(false);
-
+export default function GameCard({ game, showStatus = true, priority = false, scoreMax = 10, titleAs: Title = 'h3' }) {
   if (!game) return null;
 
   const title = game.title || 'Juego sin título';
@@ -42,7 +39,7 @@ export default function GameCard({ game, showStatus = true, priority = false, sc
   const status = typeof game.status === 'string' ? game.status : null;
   const statusColor = status ? STATUS_COLORS[status] : null;
   const statusLabel = status ? (STATUS_LABELS[status] || status) : null;
-  const hasCover = typeof game.cover === 'string' && game.cover.trim() !== '' && !imageError;
+  const cover = typeof game.cover === 'string' ? game.cover.trim() : '';
   const gameId = game.id ?? '';
   const gameLink = `/games/${gameId}`;
 
@@ -51,30 +48,19 @@ export default function GameCard({ game, showStatus = true, priority = false, sc
       to={gameLink}
       className="group block border border-vault-border bg-vault-card hover:border-vault-primary transition-all duration-200 hover:shadow-card-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
     >
-      <div className="relative overflow-hidden bg-vault-card2">
-        {hasCover ? (
-          <img
-            src={getOptimizedRawgImage(game.cover)}
-            alt={`Portada de ${title}`}
-            className="w-full aspect-[3/4] object-cover group-hover:scale-105 transition-transform duration-[400ms]"
-            loading={priority ? 'eager' : 'lazy'}
-            fetchPriority={priority ? 'high' : 'auto'}
-            decoding="async"
-            sizes="(min-width: 1024px) 220px, (min-width: 640px) 30vw, 45vw"
-            width="420"
-            height="560"
-            onError={(event) => {
-              if (!event.currentTarget.dataset.original && game.cover) {
-                event.currentTarget.dataset.original = 'true';
-                event.currentTarget.src = game.cover;
-                return;
-              }
-              setImageError(true);
-            }}
-          />
-        ) : (
-          <CoverFallback title={title} />
-        )}
+      <div className="relative aspect-[3/4] overflow-hidden bg-vault-card2">
+        <RawgImage
+          src={cover}
+          size={720}
+          widths={[720, 1280]}
+          alt={`Portada de ${title}`}
+          className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-[400ms]"
+          priority={priority}
+          sizes="(min-width: 1280px) 240px, (min-width: 1024px) 30vw, (min-width: 640px) 30vw, calc((100vw - 48px) / 2)"
+          width="420"
+          height="560"
+          fallback={<CoverFallback title={title} />}
+        />
 
         <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-vault-bg to-transparent" aria-hidden="true" />
 
@@ -95,9 +81,9 @@ export default function GameCard({ game, showStatus = true, priority = false, sc
       </div>
 
       <div className="p-3">
-        <h3 className="font-semibold text-sm leading-tight mb-1.5 text-vault-text group-hover:text-vault-primary transition-colors line-clamp-2">
+        <Title className="font-semibold text-sm leading-tight min-h-[2.5em] mb-1.5 text-vault-text group-hover:text-vault-primary transition-colors line-clamp-2">
           {title}
-        </h3>
+        </Title>
         <div className="flex items-center gap-1.5 flex-wrap">
           {year !== null && year !== undefined && (
             <span className="text-xs text-vault-muted font-mono-custom">
