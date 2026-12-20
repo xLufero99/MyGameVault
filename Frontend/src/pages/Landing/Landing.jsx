@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import landingHero from "../../assets/landing/logo_landing.png";
+import landingHero from "../../assets/landing/logo_landing.webp";
 import { useAuth } from "../../hooks/useAuth";
 
 const FEATURES = [
