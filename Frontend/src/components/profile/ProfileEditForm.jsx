@@ -5,6 +5,7 @@ import {
   BIO_MAX_LENGTH,
   isValidAvatarUrl,
 } from "../../services/profile";
+import { useToast } from "../../hooks/useToast";
 
 function valuesFromUser(user) {
   return {
@@ -56,13 +57,13 @@ function buildProfilePayload(values, baseValues) {
 }
 
 export default function ProfileEditForm({ user, onSubmit, onCancel }) {
+  const toast = useToast();
   const [baseValues, setBaseValues] = useState(() => valuesFromUser(user));
   const [values, setValues] = useState(() => valuesFromUser(user));
   const [touched, setTouched] = useState({ avatar_url: false, bio: false, profile_visibility: false, reviewed_games_visibility: false });
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [serverFieldErrors, setServerFieldErrors] = useState({});
   const [formError, setFormError] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const abortRef = useRef(null);
@@ -94,7 +95,6 @@ export default function ProfileEditForm({ user, onSubmit, onCancel }) {
 
   function clearTransientMessages() {
     setFormError("");
-    setSuccessMessage("");
   }
 
   function handleChange(event) {
@@ -166,7 +166,7 @@ export default function ProfileEditForm({ user, onSubmit, onCancel }) {
       setTouched({ avatar_url: false, bio: false, profile_visibility: false, reviewed_games_visibility: false });
       setSubmitAttempted(false);
       setServerFieldErrors({});
-      setSuccessMessage("Perfil actualizado correctamente.");
+      toast.success("Perfil actualizado.", { dedupeKey: "profile-update" });
     } catch (error) {
       if (controller.signal.aborted || error?.isAborted) return;
 
@@ -175,7 +175,12 @@ export default function ProfileEditForm({ user, onSubmit, onCancel }) {
         : {};
       setServerFieldErrors(nextFieldErrors);
       const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
-      setFormError(hasFieldErrors ? "" : (error?.message || "No se pudo guardar el perfil. Inténtalo de nuevo."));
+      if (hasFieldErrors) {
+        setFormError("");
+      } else {
+        setFormError("");
+        toast.error("No se pudo guardar el perfil. Inténtalo de nuevo.", { dedupeKey: "profile-update-error" });
+      }
 
       focusProfileError(nextFieldErrors, {
         avatar_url: avatarRef,
@@ -349,11 +354,6 @@ export default function ProfileEditForm({ user, onSubmit, onCancel }) {
                 <p role="alert" className="font-mono-custom text-xs leading-relaxed text-vault-red sm:text-[0.78rem]">
                   {formError}
                 </p>
-              )}
-              {!formError && successMessage && (
-                <output aria-live="polite" className="block font-mono-custom text-xs leading-relaxed text-vault-green sm:text-[0.78rem]">
-                  {successMessage}
-                </output>
               )}
             </div>
 

@@ -21,7 +21,6 @@ function Profile() {
   const [statsState, setStatsState] = useState(INITIAL_STATS_STATE);
   const [reloadKey, setReloadKey] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
-  const [profileNotice, setProfileNotice] = useState("");
 
   const userId = typeof user?.id === "string" ? user.id : "";
 
@@ -87,7 +86,6 @@ function Profile() {
         error.code = "STALE_SESSION";
         throw error;
       }
-      setProfileNotice("Perfil actualizado correctamente.");
       return updated;
     } catch (error) {
       if (!signal?.aborted && error?.status === 401) {
@@ -119,7 +117,6 @@ function Profile() {
       statsError={currentStats.error}
       onRetryStats={handleRetryStats}
       onEdit={handleEdit}
-      notice={profileNotice}
     />
   );
 }

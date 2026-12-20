@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import Footer from "./Footer";
 import Navbar from "./Navbar";
 import { useAuth } from "../../hooks/useAuth";
+import { useToast } from "../../hooks/useToast";
 
 const PAGE_METADATA = {
   "/": ["MyGameVault | Catálogo de videojuegos", "Explora fichas de videojuegos y encuentra tu próxima partida en MyGameVault."],
@@ -17,6 +18,7 @@ const PAGE_METADATA = {
 
 function AppLayout() {
   const { user, isAuthenticated, isAuthLoading, authError, sessionNotice, isVoluntaryLogout, logout, dismissAuthError, dismissSessionNotice, consumeVoluntaryLogout } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -34,8 +36,13 @@ function AppLayout() {
     if (description) description.setAttribute("content", metadata[1]);
   }, [location.pathname]);
 
-  function handleLogout() {
-    try { logout(); } catch { return; }
+  async function handleLogout() {
+    try {
+      logout();
+      toast.success("Sesión cerrada.", { dedupeKey: "auth-logout" });
+    } catch {
+      toast.error("No se pudo cerrar la sesión. Inténtalo de nuevo.", { dedupeKey: "auth-logout-error" });
+    }
   }
 
   return (
