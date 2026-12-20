@@ -382,9 +382,11 @@ function Register() {
                   className="login-chest-button mx-auto block w-full max-w-[12rem] md:max-w-[14rem] border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-vault-primary disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   <img
-                    src={isChestClosed ? "/crear_cerrado.png" : "/crear_abierto.png"}
+                    src={isChestClosed ? "/crear_cerrado.webp" : "/crear_abierto.webp"}
                     alt={isChestClosed ? "Cuenta creada" : "Crear cuenta"}
                     className="mx-auto h-auto w-full object-contain"
+                    width="1088"
+                    height="923"
                     style={{ imageRendering: "pixelated" }}
                   />
                 </button>
