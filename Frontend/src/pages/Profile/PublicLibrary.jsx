@@ -50,6 +50,39 @@ function retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthori
   return true;
 }
 
+function shouldSkipLibraryFailure(error, signal, active, authContext) {
+  if (isRequestCancelled(error, signal, active)) return true;
+  return retryAfterUnauthorized(error, ...authContext);
+}
+
+function setProfileLoadFailure(error, context) {
+  const { key, signal, active, snapshot, hadStoredToken, handleUnauthorized, setRetryKey, setViewState } = context;
+  if (shouldSkipLibraryFailure(error, signal, active, [snapshot, hadStoredToken, handleUnauthorized, setRetryKey])) return;
+  setViewState({
+    key,
+    status: "error",
+    profile: null,
+    data: null,
+    error: feedbackError(error, "No se pudo cargar el perfil. Inténtalo de nuevo."),
+  });
+}
+
+function setLibraryLoadFailure(error, profile, context) {
+  const { key, signal, active, snapshot, hadStoredToken, handleUnauthorized, setRetryKey, setViewState } = context;
+  if (shouldSkipLibraryFailure(error, signal, active, [snapshot, hadStoredToken, handleUnauthorized, setRetryKey])) return;
+  if (error?.status === 403) {
+    setViewState({ key, status: "private", profile, data: null, error: null });
+    return;
+  }
+  setViewState({
+    key,
+    status: "error",
+    profile,
+    data: null,
+    error: feedbackError(error, "No se pudo cargar la biblioteca. Inténtalo de nuevo."),
+  });
+}
+
 function coverKey(entry) {
   if (entry?.external_id !== null && entry?.external_id !== undefined) return `external-${entry.external_id}`;
   if (entry?.game_id) return `game-${entry.game_id}`;
@@ -256,21 +289,14 @@ export default function PublicLibrary() {
     const snapshot = getSessionSnapshot();
     const hadStoredToken = Boolean(getStoredAccessToken());
     let active = true;
+    const failureContext = { key, signal: controller.signal, get active() { return active; }, snapshot, hadStoredToken, handleUnauthorized, setRetryKey, setViewState };
 
     async function load() {
       let profile;
       try {
         profile = await getProfile(userId, { signal: controller.signal });
       } catch (error) {
-        if (isRequestCancelled(error, controller.signal, active)) return;
-        if (retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey)) return;
-        setViewState({
-          key,
-          status: "error",
-          profile: null,
-          data: null,
-          error: feedbackError(error, "No se pudo cargar el perfil. Inténtalo de nuevo."),
-        });
+        setProfileLoadFailure(error, failureContext);
         return;
       }
 
@@ -286,19 +312,7 @@ export default function PublicLibrary() {
         if (!active || controller.signal.aborted) return;
         setViewState({ key, status: "success", profile, data, error: null });
       } catch (error) {
-        if (isRequestCancelled(error, controller.signal, active)) return;
-        if (retryAfterUnauthorized(error, snapshot, hadStoredToken, handleUnauthorized, setRetryKey)) return;
-        if (error?.status === 403) {
-          setViewState({ key, status: "private", profile, data: null, error: null });
-          return;
-        }
-        setViewState({
-          key,
-          status: "error",
-          profile,
-          data: null,
-          error: feedbackError(error, "No se pudo cargar la biblioteca. Inténtalo de nuevo."),
-        });
+        setLibraryLoadFailure(error, profile, failureContext);
       }
     }
 
@@ -443,7 +457,8 @@ export default function PublicLibrary() {
         <section aria-labelledby="public-library-heading" className="mb-6">
           <h2 id="public-library-heading" className="sr-only">Biblioteca de {username}</h2>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar biblioteca">
+            <fieldset className="flex flex-wrap gap-2">
+              <legend className="sr-only">Filtrar biblioteca</legend>
               {filterOptions.map((option) => (
                 <button
                   key={option.key}
@@ -459,7 +474,7 @@ export default function PublicLibrary() {
                   {option.label} <span className="opacity-70">{formatCount(option.count)}</span>
                 </button>
               ))}
-            </div>
+            </fieldset>
             <label className="block w-full lg:max-w-xs">
               <span className="sr-only">Buscar en la biblioteca</span>
               <input
@@ -475,9 +490,9 @@ export default function PublicLibrary() {
         </section>
 
         {!data.isComplete && (
-          <p role="status" className="mb-5 border border-vault-yellow/40 bg-vault-yellow/10 px-3 py-2 font-mono-custom text-[0.68rem] leading-relaxed text-vault-yellow sm:text-xs">
+          <output aria-live="polite" className="mb-5 block border border-vault-yellow/40 bg-vault-yellow/10 px-3 py-2 font-mono-custom text-[0.68rem] leading-relaxed text-vault-yellow sm:text-xs">
             Mostrando los primeros {formatCount(data.loadedPages * FETCH_PAGE_SIZE)} juegos de {formatCount(data.total)}. Los filtros y la búsqueda aplican solo a los juegos cargados.
-          </p>
+          </output>
         )}
 
         {data.total === 0 ? (

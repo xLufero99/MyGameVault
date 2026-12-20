@@ -50,6 +50,22 @@ export default function Navbar({ isLoggedIn, isAuthLoading, onLogout }) {
   const username = typeof user?.username === "string" && user.username.trim() ? user.username : "";
   const displayUsername = username.length > 30 ? `${username.slice(0, 30)}...` : username;
   const avatarUrl = typeof user?.avatar_url === "string" && user.avatar_url.trim() ? user.avatar_url : "";
+  let authControl;
+  if (isAuthLoading) {
+    authControl = <span className="shrink-0 whitespace-nowrap text-[0.65rem] font-mono-custom text-vault-muted sm:text-xs" aria-live="polite">COMPROBANDO...</span>;
+  } else if (isLoggedIn) {
+    authControl = (
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <Link to="/profile" className="flex min-w-0 items-center gap-2 border border-vault-border px-2 sm:px-3 py-1.5 hover:border-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary" onClick={closeMenu}>
+          <Avatar src={avatarUrl} username={username || "?"} size="sm" className="w-6! h-6! border-0! bg-vault-primary! text-vault-bg! text-xs! shadow-none!" />
+          <span className="hidden min-w-0 max-w-[8rem] truncate text-xs text-vault-text font-mono-custom sm:block lg:max-w-[12rem]" title={username}>{displayUsername}</span>
+        </Link>
+        <button onClick={handleLogout} className="shrink-0 text-xs px-2 py-1.5 border border-vault-border hover:border-vault-red hover:text-vault-red transition-colors font-mono-custom text-vault-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary">SALIR</button>
+      </div>
+    );
+  } else {
+    authControl = <Link to="/login" className="inline-flex shrink-0 translate-y-[4px] items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 border text-[0.68rem] sm:text-xs font-medium transition-all duration-200 hover:shadow-primary border-vault-primary text-vault-primary font-mono-custom tracking-wider focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary" onClick={closeMenu}>LOGIN <span aria-hidden="true" className="hidden sm:inline">&gt;</span></Link>;
+  }
   const navItems = isLoggedIn ? AUTH_NAV_ITEMS : GUEST_NAV_ITEMS;
   const visibleNavItems = isAuthLoading ? [] : navItems;
 
@@ -99,46 +115,7 @@ export default function Navbar({ isLoggedIn, isAuthLoading, onLogout }) {
 
         {/* Right side */}
         <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
-          {isAuthLoading ? (
-            <span className="shrink-0 whitespace-nowrap text-[0.65rem] font-mono-custom text-vault-muted sm:text-xs" aria-live="polite">
-              COMPROBANDO...
-            </span>
-          ) : isLoggedIn ? (
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <Link
-                to="/profile"
-                className="flex min-w-0 items-center gap-2 border border-vault-border px-2 sm:px-3 py-1.5 hover:border-vault-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
-                onClick={closeMenu}
-              >
-                <Avatar
-                  src={avatarUrl}
-                  username={username || "?"}
-                  size="sm"
-                  className="w-6! h-6! border-0! bg-vault-primary! text-vault-bg! text-xs! shadow-none!"
-                />
-                <span
-                  className="hidden min-w-0 max-w-[8rem] truncate text-xs text-vault-text font-mono-custom sm:block lg:max-w-[12rem]"
-                  title={username}
-                >
-                  {displayUsername}
-                </span>
-              </Link>
-              <button
-                onClick={handleLogout}
-                className="shrink-0 text-xs px-2 py-1.5 border border-vault-border hover:border-vault-red hover:text-vault-red transition-colors font-mono-custom text-vault-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
-              >
-                SALIR
-              </button>
-            </div>
-          ) : (
-            <Link
-              to="/login"
-              className="inline-flex shrink-0 translate-y-[4px] items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 border text-[0.68rem] sm:text-xs font-medium transition-all duration-200 hover:shadow-primary border-vault-primary text-vault-primary font-mono-custom tracking-wider focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
-              onClick={closeMenu}
-            >
-              LOGIN <span aria-hidden="true" className="hidden sm:inline">&gt;</span>
-            </Link>
-          )}
+          {authControl}
 
           <button
             type="button"

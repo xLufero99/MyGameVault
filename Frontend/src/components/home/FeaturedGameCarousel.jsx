@@ -20,8 +20,8 @@ function subscribeReducedMotion(callback) {
     media.addEventListener("change", callback);
     return () => media.removeEventListener("change", callback);
   }
-  media.addListener(callback);
-  return () => media.removeListener(callback);
+  media.addEventListener('change', callback);
+  return () => media.removeEventListener('change', callback);
 }
 
 function getReducedMotionSnapshot() {
@@ -268,15 +268,24 @@ export default function FeaturedGameCarousel({ games = [] }) {
     }
   }, [goPrev, goNext, total]);
 
-  const handleBlurCapture = useCallback((event) => {
-    const nextTarget = event.relatedTarget;
-    if (!rootRef.current) {
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return undefined;
+    const onFocusIn = () => setHasFocusWithin(true);
+    const onFocusOut = (event) => {
+      const nextTarget = event.relatedTarget;
+      if (nextTarget instanceof Node && root.contains(nextTarget)) return;
       setHasFocusWithin(false);
-      return;
-    }
-    if (nextTarget instanceof Node && rootRef.current.contains(nextTarget)) return;
-    setHasFocusWithin(false);
-  }, []);
+    };
+    root.addEventListener("focusin", onFocusIn);
+    root.addEventListener("focusout", onFocusOut);
+    root.addEventListener("keydown", handleKeyDown);
+    return () => {
+      root.removeEventListener("focusin", onFocusIn);
+      root.removeEventListener("focusout", onFocusOut);
+      root.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [handleKeyDown]);
 
   if (!activeGame) return null;
 
@@ -288,9 +297,6 @@ export default function FeaturedGameCarousel({ games = [] }) {
       className="relative overflow-hidden scanlines"
       aria-roledescription="carrusel"
       aria-label="Juegos destacados"
-      onFocusCapture={() => setHasFocusWithin(true)}
-      onBlurCapture={handleBlurCapture}
-      onKeyDown={handleKeyDown}
     >
       <div className="absolute inset-0 bg-vault-card2" aria-hidden="true">
         {safeGames.map((game, index) => {

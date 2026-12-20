@@ -351,9 +351,9 @@ export default function ProfileEditForm({ user, onSubmit, onCancel }) {
                 </p>
               )}
               {!formError && successMessage && (
-                <p role="status" className="font-mono-custom text-xs leading-relaxed text-vault-green sm:text-[0.78rem]">
+                <output aria-live="polite" className="block font-mono-custom text-xs leading-relaxed text-vault-green sm:text-[0.78rem]">
                   {successMessage}
-                </p>
+                </output>
               )}
             </div>
 

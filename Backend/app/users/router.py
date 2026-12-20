@@ -52,7 +52,7 @@ profile_router = APIRouter(prefix="/users", tags=["users"])
 USER_NOT_FOUND = "Usuario no encontrado"
 
 
-@profile_router.get("/search", response_model=list[UserSearchRead])
+@profile_router.get("/search")
 def search_users(q: str = Query(default="", min_length=1, max_length=30), limit: int = Query(default=20, ge=1, le=50), session: Session = Depends(get_db)) -> list[UserSearchRead]:
     pattern = f"%{q.strip()}%"
     if not q.strip():
@@ -61,7 +61,7 @@ def search_users(q: str = Query(default="", min_length=1, max_length=30), limit:
     return [{"id": item.id, "username": item.username, "avatar_url": item.avatar_url} for item in users]
 
 
-@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(payload: UserRegister, session: Session = Depends(get_db)) -> TokenResponse:
     token, user = register_user(session, payload.email, payload.username, payload.password)
     return TokenResponse(
@@ -71,7 +71,7 @@ def register(payload: UserRegister, session: Session = Depends(get_db)) -> Token
     )
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login")
 def login(payload: UserLogin, request: Request, session: Session = Depends(get_db)) -> TokenResponse:
     check_rate_limit(f"login-ip:{request.client.host if request.client else 'unknown'}",
                      f"login-id:{payload.identifier.strip().lower()}")
@@ -93,8 +93,8 @@ def _send_reset_email(email: str, username: str, token: str) -> None:
             "htmlContent": f"<p>Hola {username},</p><p>Restablece tu contraseña aquí: <a href=\"{link}\">Crear nueva contraseña</a></p><p>El enlace caduca en 30 minutos.</p>"}
     request = UrlRequest("https://api.brevo.com/v3/smtp/email", data=json.dumps(body).encode(),
                       headers={"api-key": settings.brevo_api_key, "Content-Type": "application/json"}, method="POST")
-    with urlopen(request, timeout=10):
-        pass
+    with urlopen(request, timeout=10) as response:
+        response.read()
 
 
 @router.post("/forgot-password")
@@ -107,7 +107,10 @@ def forgot_password(payload: PasswordResetRequest, background_tasks: BackgroundT
     return {"message": "Si el correo está registrado, recibirás un enlace de recuperación."}
 
 
-@router.post("/reset-password")
+@router.post(
+    "/reset-password",
+    responses={400: {"description": "El enlace no es válido o ha caducado"}},
+)
 def reset_password(payload: PasswordResetConfirm, session: Session = Depends(get_db)) -> dict[str, str]:
     try:
         claims = decode_password_reset_token(payload.token)
@@ -167,7 +170,10 @@ def current_user(user: User = Depends(require_user)) -> User:
     return user
 
 
-@profile_router.get("/{user_id}", response_model=UserProfileRead)
+@profile_router.get(
+    "/{user_id}",
+    responses={404: {"description": "Usuario no encontrado"}},
+)
 def get_profile(
     user_id: uuid.UUID,
     viewer: User | None = Depends(get_optional_current_user),
@@ -204,7 +210,10 @@ def get_profile(
     )
 
 
-@profile_router.get("/{user_id}/stats", response_model=UserStats)
+@profile_router.get(
+    "/{user_id}/stats",
+    responses={404: {"description": "Usuario no encontrado"}, 403: {"description": "Perfil privado"}},
+)
 def profile_stats(
     user_id: uuid.UUID,
     viewer: User | None = Depends(get_optional_current_user),
@@ -219,7 +228,10 @@ def profile_stats(
     return UserStats(**get_user_stats(session, user_id))
 
 
-@profile_router.get("/{user_id}/library", response_model=PublicLibraryResponse)
+@profile_router.get(
+    "/{user_id}/library",
+    responses={404: {"description": "Usuario no encontrado"}, 403: {"description": "Perfil privado"}},
+)
 def public_library(
     user_id: uuid.UUID,
     page: int = Query(default=1, ge=1),

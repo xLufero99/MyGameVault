@@ -48,6 +48,12 @@ function MusicWidget() {
     if (!isPlaying) void togglePlayback();
   }
 
+  let playbackIcon = '▶';
+  if (isPlaying) {
+    playbackIcon = '| |';
+    if (isWinking) playbackIcon = '| -';
+  }
+
   return (
     <div className="hidden h-12 w-36 shrink-0 flex-col items-center justify-center gap-0 overflow-hidden md:flex" aria-label="Reproductor de música">
       <audio ref={audioRef} src="/music.mp3" autoPlay loop onEnded={() => setIsPlaying(false)}>
@@ -61,7 +67,7 @@ function MusicWidget() {
       </div>
       <div className="flex items-center justify-center gap-5 text-vault-primary">
         <button type="button" aria-label="Reiniciar música" className="music-control font-pixel" onClick={restartTrack}>◀|</button>
-        <button type="button" aria-label={isPlaying ? 'Pausar música' : 'Reproducir música'} className="music-control music-play-control relative -top-0.5 z-10 font-pixel px-1" onClick={togglePlayback}>{isPlaying ? (isWinking ? '| -' : '| |') : '▶'}</button>
+        <button type="button" aria-label={isPlaying ? 'Pausar música' : 'Reproducir música'} className="music-control music-play-control relative -top-0.5 z-10 font-pixel px-1" onClick={togglePlayback}>{playbackIcon}</button>
         <button type="button" aria-label="Reiniciar canción" className="music-control font-pixel" onClick={restartTrack}>|▶</button>
       </div>
       <input aria-label="Volumen" className="music-volume" style={{ background: `linear-gradient(to right, var(--px-primary) 0%, var(--px-primary) ${volume * 100}%, rgba(255,255,255,.35) ${volume * 100}%)` }} type="range" min="0" max="1" step="0.05" value={volume} onChange={(event) => setVolume(Number(event.target.value))} />

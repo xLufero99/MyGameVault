@@ -17,7 +17,7 @@ const STAT_KEYS = [
 ];
 const LIBRARY_STATUS_VALUES = new Set(["playing", "completed", "plan_to_play", "pending", "on_hold", "dropped", "reviewed"]);
 const LIBRARY_COUNT_KEYS = [...LIBRARY_STATUS_VALUES, "favorites", "reviewed"];
-const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
+const hasOwn = (value, key) => Object.hasOwn(value, key);
 
 export const PUBLIC_LIBRARY_CATEGORIES = [
   { key: "favorites", label: "FAVORITOS", status: null, indicator: "text-vault-yellow", glow: "rgba(255,235,59,0.7)" },
@@ -163,7 +163,7 @@ function validateStats(payload) {
     stats[key] = value;
   }
 
-  if (!Object.prototype.hasOwnProperty.call(payload, "favorite_genre")) {
+  if (!Object.hasOwn(payload, "favorite_genre")) {
     throw invalidResponseError();
   }
   const favoriteGenre = payload.favorite_genre;

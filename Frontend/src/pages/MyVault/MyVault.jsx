@@ -99,7 +99,8 @@ function MyVault() {
         ))}
       </div>
 
-      <div className="mb-6 sm:mb-8" role="group" aria-label="Filtros de biblioteca">
+      <fieldset className="mb-6 sm:mb-8">
+        <legend className="sr-only">Filtros de biblioteca</legend>
         <div className="flex flex-wrap lg:flex-nowrap gap-2 lg:gap-0 lg:border-b lg:border-vault-border">
           {TABS.map((tab) => {
             const active = activeStatus === tab.value;
@@ -122,7 +123,7 @@ function MyVault() {
             );
           })}
         </div>
-      </div>
+      </fieldset>
 
       {filtered.length === 0 ? (
         <div className="text-center py-14 sm:py-20 lg:py-24 border border-vault-border bg-vault-card px-4">

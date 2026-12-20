@@ -64,9 +64,9 @@ export default function LiveGameDetails() {
     return () => { active = false; };
   }, [id]);
 
-  const safeLightboxIndex = lightboxIndex === null
+  const safeLightboxIndex = lightboxIndex === null || screenshots.length === 0
     ? null
-    : (screenshots.length === 0 ? null : Math.min(lightboxIndex, screenshots.length - 1));
+    : Math.min(lightboxIndex, screenshots.length - 1);
 
   useEffect(() => {
     if (!isAuthenticated) { setLibraryEntry(null); return; }

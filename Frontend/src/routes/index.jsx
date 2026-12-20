@@ -19,7 +19,7 @@ const Admin = lazy(() => import("../pages/Admin/Admin"));
 const Community = lazy(() => import("../pages/Community/Community"));
 
 function PageLoader() {
-  return <div className="flex min-h-[50vh] items-center justify-center font-mono-custom text-xs text-vault-cyan" role="status">&gt; CARGANDO MÓDULO...</div>;
+  return <output className="block min-h-[50vh] text-center font-mono-custom text-xs text-vault-cyan" aria-live="polite">&gt; CARGANDO MÓDULO...</output>;
 }
 
 function lazyPage(Page) {

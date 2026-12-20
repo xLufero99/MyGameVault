@@ -31,7 +31,7 @@ router = APIRouter(prefix="/games", tags=["games"])
 admin_router = APIRouter(prefix="/admin", tags=["admin"])
 
 
-@router.get("/discover", response_model=ExternalGameResponse)
+@router.get("/discover")
 def discover_games(
     search: str | None = Query(default=None, max_length=100),
     page: int = Query(default=1, ge=1),
@@ -96,7 +96,7 @@ def discover_game_youtube_videos(game_id: int, session: Session = Depends(get_db
     return {"results": get_cached_or_search(session, game_id, game.get("name", "video game"))}
 
 
-@router.get("", response_model=GameCatalogResponse)
+@router.get("")
 def list_games(
     page: int = Query(default=1, ge=1),
     size: int = Query(default=20, ge=1, le=50),
@@ -138,7 +138,12 @@ def _get_genres_or_404(repository: GameRepository, genre_ids: list[uuid.UUID]) -
     return [genre for genre in genres if genre is not None]
 
 
-@admin_router.post("/games", response_model=GameRead, status_code=status.HTTP_201_CREATED)
+@admin_router.post(
+    "/games",
+    response_model=GameRead,
+    status_code=status.HTTP_201_CREATED,
+    responses={404: {"description": "La plataforma o un género no existe"}, 409: {"description": "El juego ya existe"}},
+)
 def create_game(
     payload: GameCreate,
     admin: User = Depends(require_admin),
@@ -167,7 +172,15 @@ def create_game(
         raise HTTPException(status_code=409, detail="El juego ya existe") from exc
 
 
-@admin_router.post("/games/import/{external_id}", response_model=GameRead, status_code=status.HTTP_201_CREATED)
+@admin_router.post(
+    "/games/import/{external_id}",
+    response_model=GameRead,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        409: {"description": "El juego ya fue importado"},
+        422: {"description": "El juego no tiene géneros importables"},
+    },
+)
 def import_rawg_game(
     external_id: int,
     admin: User = Depends(require_admin),
@@ -218,7 +231,11 @@ def import_rawg_game(
     return game
 
 
-@admin_router.patch("/games/{game_id}", response_model=GameRead)
+@admin_router.patch(
+    "/games/{game_id}",
+    response_model=GameRead,
+    responses={404: {"description": "El juego o la plataforma no existe"}, 409: {"description": "El juego ya existe"}},
+)
 def update_game(
     game_id: uuid.UUID,
     payload: GameUpdate,
@@ -245,7 +262,11 @@ def update_game(
         raise HTTPException(status_code=409, detail="El juego ya existe") from exc
 
 
-@admin_router.delete("/games/{game_id}", status_code=status.HTTP_204_NO_CONTENT)
+@admin_router.delete(
+    "/games/{game_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={404: {"description": "Juego no encontrado"}},
+)
 def delete_game(
     game_id: uuid.UUID,
     _: User = Depends(require_admin),
@@ -259,7 +280,12 @@ def delete_game(
     repository.commit()
 
 
-@admin_router.post("/genres", response_model=GenreRead, status_code=status.HTTP_201_CREATED)
+@admin_router.post(
+    "/genres",
+    response_model=GenreRead,
+    status_code=status.HTTP_201_CREATED,
+    responses={409: {"description": "El género ya existe"}},
+)
 def create_genre(
     payload: GenreCreate,
     _: User = Depends(require_admin),
@@ -276,7 +302,12 @@ def create_genre(
         raise HTTPException(status_code=409, detail="El género ya existe") from exc
 
 
-@admin_router.post("/platforms", response_model=PlatformRead, status_code=status.HTTP_201_CREATED)
+@admin_router.post(
+    "/platforms",
+    response_model=PlatformRead,
+    status_code=status.HTTP_201_CREATED,
+    responses={409: {"description": "La plataforma ya existe"}},
+)
 def create_platform(
     payload: PlatformCreate,
     _: User = Depends(require_admin),

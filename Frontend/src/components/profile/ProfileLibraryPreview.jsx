@@ -202,6 +202,9 @@ function PreviewCard({ entry, coverUrl }) {
 
 function CategorySection({ definition, entries, count, covers, href, isPrivate = false }) {
   const games = entries.slice(0, MAX_PER_CATEGORY);
+  const emptyMessage = count > 0
+    ? "Abre la lista completa para ver estos juegos."
+    : "Todavía no hay juegos en esta categoría.";
   return (
     <section className="border-t border-vault-border pt-4 first:border-t-0 first:pt-0" aria-labelledby={`profile-library-${definition.key}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -217,13 +220,15 @@ function CategorySection({ definition, entries, count, covers, href, isPrivate =
           {definition.key === "favorites" ? "VER FAVORITOS" : "VER LISTA"} <span aria-hidden="true">&gt;</span>
         </Link>
       </div>
-      {isPrivate ? (
+      {isPrivate && (
         <p className="border border-vault-border/80 bg-vault-bg/40 px-3 py-3 font-mono-custom text-xs leading-relaxed text-vault-muted">PRIVADO · {formatCount(count)} juegos reseñados</p>
-      ) : games.length === 0 ? (
+      )}
+      {!isPrivate && games.length === 0 && (
         <p className="border border-vault-border/80 bg-vault-bg/40 px-3 py-3 font-mono-custom text-xs leading-relaxed text-vault-muted">
-          {count > 0 ? "Abre la lista completa para ver estos juegos." : "Todavía no hay juegos en esta categoría."}
+          {emptyMessage}
         </p>
-      ) : (
+      )}
+      {!isPrivate && games.length > 0 && (
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
           {games.map((entry) => (
             <PreviewCard key={coverKey(entry) ?? entry.game_id} entry={entry} coverUrl={covers[coverKey(entry)] ?? entry.cover_url} />

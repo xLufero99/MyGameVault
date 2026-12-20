@@ -30,7 +30,10 @@ def rate_game(
     return upsert_rating(session, user.id, game_id, payload.value)
 
 
-@router.get("/games/{game_id}/summary", response_model=RatingSummary)
+@router.get(
+    "/games/{game_id}/summary",
+    responses={404: {"description": "Juego no encontrado"}},
+)
 def rating_summary(game_id: uuid.UUID, session: Session = Depends(get_db)) -> RatingSummary:
     if session.get(Game, game_id) is None:
         raise HTTPException(status_code=404, detail="Juego no encontrado")

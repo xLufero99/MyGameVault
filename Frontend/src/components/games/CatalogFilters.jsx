@@ -35,16 +35,15 @@
           v
         </span>
       </button>
-      <div
+      <section
         id={contentId}
-        role="region"
         aria-labelledby={id}
         className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
       >
         <div className="overflow-hidden">
           <div className="border-t border-vault-border px-3 py-3">{children}</div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

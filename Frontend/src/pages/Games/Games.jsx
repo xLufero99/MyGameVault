@@ -29,16 +29,20 @@ const MAX_YEAR = CURRENT_YEAR + 5;
 const discoverCache = new Map();
 
 function getGameGenres(value) {
-  const values = Array.isArray(value) ? value : (typeof value === 'string' ? value.split(',') : []);
+  let values = [];
+  if (Array.isArray(value)) values = value;
+  else if (typeof value === 'string') values = value.split(',');
   return values
-    .map((genre) => typeof genre === 'string' ? genre.trim() : genre?.name || genre?.slug || '')
+    .map((genre) => {
+      if (typeof genre === 'string') return genre.trim();
+      return genre?.name || genre?.slug || '';
+    })
     .filter(Boolean)
     .slice(0, 2);
 }
 
 function getParam(searchParams, key) {
-  const value = searchParams.get(key);
-  return value ? value : '';
+  return searchParams.get(key) || '';
 }
 
 function parseYearParam(value) {
@@ -86,8 +90,8 @@ function validateYearDraft(value) {
 
 function getCatalogResults(games, minScore, sortBy) {
   const eligible = games.filter((game) => {
-    const score = game.score;
-    return !(minScore > 0 && !(typeof score === 'number' && Number.isFinite(score) && score >= minScore));
+    if (minScore <= 0) return true;
+    return typeof game.score === 'number' && Number.isFinite(game.score) && game.score >= minScore;
   });
   const comparators = {
     score: (a, b) => (b.score ?? -1) - (a.score ?? -1),
@@ -255,9 +259,10 @@ function Games() {
       .then((responses) => {
         if (latestRequestRef.current !== requestId) return;
         const data = responses[0];
+        const fallbackPage = query.trim() || hasAppliedCatalogFilters ? page : 1;
         const meta = {
           total: data.total ?? 0,
-          page: data.page ?? (query.trim() || hasAppliedCatalogFilters ? page : 1),
+          page: data.page ?? fallbackPage,
           pages: Math.max(1, Math.ceil((data.total ?? 0) / (data.size ?? 20))),
         };
         const seen = new Set();
@@ -412,7 +417,7 @@ function Games() {
       year: () => { setDraftFilters((current) => ({ ...current, year: '' })); setYearError(''); },
       minScore: () => setDraftFilters((current) => ({ ...current, minScore: 0 })),
     };
-    const reset = Object.prototype.hasOwnProperty.call(resetters, key) ? resetters[key] : null;
+    const reset = Object.hasOwn(resetters, key) ? resetters[key] : null;
     if (!reset) return;
     reset();
     updateParams({ [key]: '', page: '' });

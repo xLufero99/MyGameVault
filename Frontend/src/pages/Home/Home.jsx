@@ -66,13 +66,20 @@ function HomeLoadingState() {
           </aside>
         </div>
       </div>
-      <span className="sr-only" role="status">Sincronizando lanzamientos recientes…</span>
+      <output className="sr-only" aria-live="polite">Sincronizando lanzamientos recientes…</output>
     </div>
   );
 }
 
 function gameWeight(votes, minimumVotes) {
   return votes / (votes + minimumVotes);
+}
+
+function rankingColor(index, showBronze = false) {
+  if (index === 0) return '#ffeb3b';
+  if (showBronze && index === 2) return '#cd7f32';
+  if (index < 3) return '#c0c0c0';
+  return '#55556e';
 }
 
 function Home({ isLoggedIn = false }) {
@@ -170,7 +177,7 @@ function Home({ isLoggedIn = false }) {
                       className="w-8 text-center font-bold shrink-0 font-pixel"
                       style={{
                         fontSize: '0.55rem',
-                        color: index === 0 ? '#ffeb3b' : index === 1 ? '#c0c0c0' : index === 2 ? '#cd7f32' : '#55556e',
+                        color: rankingColor(index, true),
                         textShadow: index < 3 ? '0 0 8px currentColor' : 'none',
                       }}
                     >
@@ -229,7 +236,7 @@ function Home({ isLoggedIn = false }) {
                       className="w-5 text-center shrink-0 font-mono-custom"
                       style={{
                         fontSize: '0.65rem',
-                        color: index === 0 ? '#ffeb3b' : index < 3 ? '#c0c0c0' : '#55556e',
+                        color: rankingColor(index),
                       }}
                     >
                       {index + 1}
