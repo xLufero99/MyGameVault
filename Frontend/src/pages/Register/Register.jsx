@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
+import { useToast } from "../../hooks/useToast";
 import { getLocationFrom } from "../../utils/authNavigation";
 
 const USERNAME_MIN = 3;
@@ -160,6 +161,7 @@ function Register() {
   const navigate = useNavigate();
   const location = useLocation();
   const { register } = useAuth();
+  const toast = useToast();
   const fromLocation = getLocationFrom(location.state?.from);
   const [values, setValues] = useState({
     username: "",
@@ -254,13 +256,11 @@ function Register() {
       });
       setIsChestClosed(true);
       playChestCloseAudio();
+      toast.success("Cuenta creada. Inicia sesión para continuar.", { dedupeKey: "auth-register" });
       window.setTimeout(() => {
         navigate("/login", {
           replace: true,
-          state: {
-            message: "Cuenta creada. Inicia sesi?n para continuar.",
-            ...(fromLocation ? { from: fromLocation } : {}),
-          },
+          state: fromLocation ? { from: fromLocation } : null,
         });
       }, 1000);
     } catch (error) {

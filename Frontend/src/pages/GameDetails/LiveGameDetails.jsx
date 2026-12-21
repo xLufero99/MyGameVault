@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
+import { useToast } from "../../hooks/useToast";
 import { getLocationFrom } from "../../utils/authNavigation";
 import { isValidUserId } from "../../services/profile";
 import { addToLibrary, createReviewWithRating, deleteReview, getDiscoverGame, getLibrary, getReviews, getReviewsByExternalId, toggleReviewLike, updateReview } from "../../services/api";
@@ -29,6 +30,7 @@ function LiveGameDetailsContent({ id }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated, user } = useAuth();
+  const toast = useToast();
   const [game, setGame] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [content, setContent] = useState("");
@@ -37,7 +39,6 @@ function LiveGameDetailsContent({ id }) {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [reviewsLoading, setReviewsLoading] = useState(true);
-  const [libraryMessage, setLibraryMessage] = useState("");
   const [libraryEntry, setLibraryEntry] = useState(null);
   const [showLibraryStatus, setShowLibraryStatus] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState("plan_to_play");
@@ -74,7 +75,10 @@ function LiveGameDetailsContent({ id }) {
       const created = await createReviewWithRating({ externalId: id, rating, content });
       setContent(""); setRating(0);
       setReviews(await getReviews(created.game_id));
-    } catch (e) { setError(e.message); }
+      toast.success("Reseña publicada.", { dedupeKey: `review-publish-${id}` });
+    } catch {
+      toast.error("No se pudo publicar la reseña. Inténtalo de nuevo.", { dedupeKey: `review-publish-error-${id}` });
+    }
     finally { setSending(false); }
   }
 
@@ -86,19 +90,35 @@ function LiveGameDetailsContent({ id }) {
   async function confirmLibraryStatus() {
     try {
       const entry = await addToLibrary({ externalId: id, status: selectedStatus });
-      setLibraryEntry(entry); setShowLibraryStatus(false); setLibraryMessage("AÑADIDO A TU BIBLIOTECA");
-    } catch (e) { setError(e.message); }
+      setLibraryEntry(entry);
+      setShowLibraryStatus(false);
+      toast.success("Juego añadido a tu biblioteca.", { dedupeKey: `library-add-${id}` });
+    } catch {
+      toast.error("No se pudo añadir el juego a tu biblioteca.", { dedupeKey: `library-add-error-${id}` });
+    }
   }
 
   async function saveReviewEdit(event) {
     event.preventDefault(); setSending(true); setError("");
-    try { await updateReview(editingReview.id, { content: editingReview.content, rating: editingReview.rating }); setReviews(await getReviewsByExternalId(id)); setEditingReview(null); }
-    catch (e) { setError(e.message); } finally { setSending(false); }
+    try {
+      await updateReview(editingReview.id, { content: editingReview.content, rating: editingReview.rating });
+      setReviews(await getReviewsByExternalId(id));
+      setEditingReview(null);
+      toast.success("Reseña actualizada.", { dedupeKey: `review-edit-${editingReview.id}` });
+    } catch {
+      toast.error("No se pudo actualizar la reseña.", { dedupeKey: `review-edit-error-${editingReview.id}` });
+    } finally { setSending(false); }
   }
 
   async function removeReview(reviewId) {
     if (!window.confirm("¿Eliminar esta reseña?")) return;
-    try { await deleteReview(reviewId); setReviews(await getReviewsByExternalId(id)); } catch (e) { setError(e.message); }
+    try {
+      await deleteReview(reviewId);
+      setReviews(await getReviewsByExternalId(id));
+      toast.success("Reseña eliminada.", { dedupeKey: `review-delete-${reviewId}` });
+    } catch {
+      toast.error("No se pudo eliminar la reseña.", { dedupeKey: `review-delete-error-${reviewId}` });
+    }
   }
 
   async function likeReview(review) {
@@ -138,7 +158,6 @@ function LiveGameDetailsContent({ id }) {
             <h1 className="text-3xl font-bold text-vault-text">{game.name}</h1>
             <div className="shrink-0">
               <button type="button" onClick={saveToLibrary} disabled={Boolean(libraryEntry)} className={`border px-4 py-3 font-mono-custom text-xs ${libraryEntry ? "cursor-default border-vault-green text-vault-green" : "border-vault-primary text-vault-primary hover:bg-vault-primary hover:text-vault-bg"}`}>{libraryEntry ? "✓ YA ESTÁ EN TU BIBLIOTECA" : "+ AÑADIR A MI BIBLIOTECA"}</button>
-              {libraryMessage && <p className="mt-2 text-xs text-vault-green">{libraryMessage}</p>}
               {showLibraryStatus && <div className="mt-3 border border-vault-primary bg-vault-card p-4">
                 <p className="mb-3 font-pixel text-xs text-vault-primary">ELIGE EL ESTADO DEL JUEGO</p>
                 <select value={selectedStatus} onChange={(event) => setSelectedStatus(event.target.value)} className="mb-3 w-full border border-vault-border bg-vault-bg px-3 py-2 text-xs text-vault-text">

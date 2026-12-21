@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
+import { useToast } from "../../hooks/useToast";
 import { getLocationFrom, sanitizeReturnTo } from "../../utils/authNavigation";
 
 const IDENTIFIER_MIN = 3;
@@ -39,6 +40,7 @@ function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
+  const toast = useToast();
   const [values, setValues] = useState({ identifier: "", password: "" });
   const [touched, setTouched] = useState({ identifier: false, password: false });
   const [submitAttempted, setSubmitAttempted] = useState(false);
@@ -116,6 +118,7 @@ function Login() {
     }
     try {
       await login({ identifier: values.identifier.trim(), password: values.password });
+      toast.success("Sesión iniciada.", { dedupeKey: "auth-login" });
       setIsChestOpen(true);
       if (pendingAudio) pendingAudio.muted = false;
       window.setTimeout(() => navigate(returnTo, { replace: true }), 1000);
