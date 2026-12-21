@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import GameCard from '../../components/games/GameCard.jsx';
+import AdsterraBanner from '../../components/ads/AdsterraBanner.jsx';
 import { ActiveFilterChip, FilterAccordionSection } from '../../components/games/CatalogFilters.jsx';
 import { ScoreBadge } from '../../components/ui/ScoreBar.jsx';
 import { getDiscoverGames } from '../../services/api.js';
@@ -855,7 +856,10 @@ function Games() {
           {viewMode === 'grid' && results.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
               {results.map((game, index) => (
-                <GameCard key={game.id} game={game} scoreMax={5} priority={index === 0} titleAs="h2" />
+                <Fragment key={game.id}>
+                  <GameCard game={game} scoreMax={5} priority={index === 0} titleAs="h2" />
+                  {index === 7 && <AdsterraBanner key="catalog-ad" />}
+                </Fragment>
               ))}
             </div>
           )}
