@@ -47,12 +47,13 @@ export default function GameCard({ game, showStatus = true, priority = false, sc
     <Link
       to={gameLink}
       className="group block border border-vault-border bg-vault-card hover:border-vault-primary transition-all duration-200 hover:shadow-card-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vault-primary"
+      style={priority ? undefined : { contentVisibility: 'auto', containIntrinsicSize: '0 520px' }}
     >
       <div className="relative aspect-[3/4] overflow-hidden bg-vault-card2">
         <RawgImage
           src={cover}
           size={720}
-          widths={[420, 720]}
+          widths={[720]}
           alt={`Portada de ${title}`}
           className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-[400ms]"
           priority={priority}
