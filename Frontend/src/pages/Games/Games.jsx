@@ -855,7 +855,7 @@ function Games() {
           {viewMode === 'grid' && results.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
               {results.map((game, index) => (
-                <GameCard key={game.id} game={game} scoreMax={5} priority={index < 2} titleAs="h2" />
+                <GameCard key={game.id} game={game} scoreMax={5} priority={index === 0} titleAs="h2" />
               ))}
             </div>
           )}

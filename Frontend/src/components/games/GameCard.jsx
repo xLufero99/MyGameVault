@@ -52,7 +52,7 @@ export default function GameCard({ game, showStatus = true, priority = false, sc
         <RawgImage
           src={cover}
           size={720}
-          widths={[720, 1280]}
+          widths={[420, 720]}
           alt={`Portada de ${title}`}
           className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-[400ms]"
           priority={priority}
